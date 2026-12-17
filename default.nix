@@ -13,6 +13,7 @@ in {
   options.nixonomicon = {
     user = lib.mkOption { type = lib.types.str; default = ""; description = "Existing local desktop account; no new account or password is created."; };
     loginManager = lib.mkOption { type = lib.types.bool; default = true; description = "Install a password-authenticated greetd login on minimal hosts."; };
+    autologin = lib.mkEnableOption "one-time graphical autologin after manually unlocking encrypted root";
     display.mode = lib.mkOption { type = lib.types.str; default = "preferred"; };
     display.scale = lib.mkOption { type = lib.types.either lib.types.str lib.types.number; default = "auto"; };
     display.frameworkPanel = lib.mkOption { type = lib.types.bool; default = false; };
@@ -20,7 +21,10 @@ in {
     managedInstall = lib.mkOption { type = lib.types.bool; default = false; description = "The public installer manages /etc/nixonomicon."; };
   };
   config = lib.mkIf cfg.enable {
-    assertions = [{ assertion = cfg.user != "" && builtins.hasAttr cfg.user config.users.users; message = "Nixonomicon requires an existing local user. Set nixonomicon.user."; }];
+    assertions = [
+      { assertion = cfg.user != "" && builtins.hasAttr cfg.user config.users.users; message = "Nixonomicon requires an existing local user. Set nixonomicon.user."; }
+      { assertion = !cfg.autologin || (cfg.loginManager && config.boot.initrd.luks.devices != {}); message = "Nixonomicon autologin requires greetd and configured initrd LUKS devices. Only enable it with a manually unlocked encrypted root; the assertion does not prove that root is encrypted or requires a passphrase."; }
+    ];
     nix.settings.experimental-features = [ "nix-command" "flakes" ];
     programs.hyprland = { enable = true; xwayland.enable = lib.mkDefault true; };
     programs.zsh.enable = true;
@@ -36,9 +40,17 @@ in {
     services.greetd = lib.mkIf cfg.loginManager {
       enable = true;
       useTextGreeter = true;
-      settings.default_session = {
-        command = "${pkgs.tuigreet}/bin/tuigreet --time --cmd ${config.programs.hyprland.package}/bin/start-hyprland";
-        user = "greeter";
+      restart = !cfg.autologin;
+      settings = {
+        default_session = {
+          command = "${pkgs.tuigreet}/bin/tuigreet --time --cmd ${config.programs.hyprland.package}/bin/start-hyprland";
+          user = "greeter";
+        };
+      } // lib.optionalAttrs cfg.autologin {
+        initial_session = {
+          command = "${config.programs.hyprland.package}/bin/start-hyprland";
+          user = cfg.user;
+        };
       };
     };
     systemd.services.greetd = lib.mkIf cfg.loginManager { after = [ "home-manager-${cfg.user}.service" ]; };

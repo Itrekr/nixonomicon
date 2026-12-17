@@ -14,7 +14,7 @@ Review [`install.sh`](install.sh), [`flake.nix`](flake.nix) and the [module](def
 nix --extra-experimental-features 'nix-command flakes' run --no-write-lock-file github:Itrekr/nixonomicon -- install
 ```
 
-Reboot after successful activation and log in using your normal username and password. Greetd starts Hyprland; no autologin is configured. The installer uses your existing account rather than creating a separate `nixonomicon` test account. Home Manager backs up conflicting files with the `.nixonomicon-backup` suffix; pre-existing backups or incompatible configurations may stop activation and require review.
+Reboot after successful activation and log in using your normal username and password. Greetd starts Hyprland; no autologin is configured by default. The installer uses your existing account rather than creating a separate `nixonomicon` test account. Home Manager backs up conflicting files with the `.nixonomicon-backup` suffix; pre-existing backups or incompatible configurations may stop activation and require review.
 
 Optional installation profiles and arguments:
 
@@ -30,6 +30,18 @@ nix --extra-experimental-features 'nix-command flakes' run --no-write-lock-file 
 `--resolution WIDTHxHEIGHT[@HZ]` pins a VM display mode; use a mode advertised by the guest. `--no-smoke` omits the experimental Hyprimate plugin, `--tty` omits greetd and `--boot-theme` enables the optional Plymouth theme only on a host with an existing systemd initrd. The Framework and VM profiles are mutually exclusive. See [`docs/KVM.md`](docs/KVM.md).
 
 The installer checks for a standard minimal configuration and rejects common nonstandard imports, existing desktop/login configurations and credential-bearing settings. This is a conservative preflight, not a full Nix parser or secret scanner. If your configuration is not standard, import `nixonomicon.nixosModules.default` into your own flake instead, set `nixonomicon.enable = true;` and `nixonomicon.user = "your-existing-user";`, and review `loginManager` and hardware options. The module includes Home Manager; resolve any existing duplicate/conflicting declarations manually. Keep private config out of the public checkout.
+
+## Encrypted boot experience
+
+For a fresh NixOS installation with passphrase-protected LUKS root and a systemd initrd, select both optional boot features:
+
+```bash
+nix --extra-experimental-features 'nix-command flakes' run --no-write-lock-file github:Itrekr/nixonomicon -- install --boot-theme --autologin
+```
+
+Append `--vm --resolution 1920x1200@60` for the KVM test, or `--framework-13-pro` for the supported physical laptop. The optional theme uses Plymouth in the existing systemd initrd; it does not change LUKS keys or disk layout. `--autologin` uses greetd's initial session once per service start; logout goes to the normal password greeter. The installer checks that the running root has a crypt device in its block ancestry; the module also requires configured initrd LUKS devices. Neither test establishes that unlock actually requires a human-entered passphrase. Do not opt in if you use unattended disk unlocking or if other people can access the running machine. Retain the normal account password for sudo and locking.
+
+Follow the [encrypted boot test guide](docs/ENCRYPTED-BOOT.md). These options have not yet been qualified together in a fresh VM.
 
 ## Configuration and updates
 

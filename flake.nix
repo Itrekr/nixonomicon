@@ -24,7 +24,7 @@
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       installer = pkgs.writeShellScriptBin "nixonomicon-install" ''
-        export PATH=${nixpkgs.lib.makeBinPath [ pkgs.coreutils pkgs.gnugrep pkgs.python3 pkgs.nix pkgs.nixos-rebuild pkgs.systemd ]}:$PATH
+        export PATH=${nixpkgs.lib.makeBinPath [ pkgs.coreutils pkgs.gnugrep pkgs.python3 pkgs.nix pkgs.nixos-rebuild pkgs.systemd pkgs.util-linux ]}:$PATH
         exec ${pkgs.bash}/bin/bash ${self}/install.sh "$@"
       '';
     in {

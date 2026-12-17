@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nixonomicon public installer. No partitioning, bootloader replacement, or autologin.
+# Nixonomicon public installer. No partitioning or bootloader replacement; autologin is explicit opt-in.
 set -euo pipefail
 release=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 usage() { cat <<'HELP'
@@ -12,6 +12,7 @@ Options:
   --resolution WxH[@Hz]  Explicit guest mode; default is preferred
   --no-smoke             Recovery installation without the experimental effect
   --boot-theme           Opt in to Plymouth (requires an existing systemd initrd)
+  --autologin            Log in once at boot; only for manually unlocked LUKS root
   --tty                  Do not enable greetd; log in on a TTY and start-hyprland
 HELP
 }
@@ -20,7 +21,7 @@ case "${1:-install}" in
   help|--help|-h) usage; exit 0;;
   *) usage >&2; exit 2;;
 esac
-build_only=false; framework=false; vm=false; smoke=true; boot_theme=false; greeter=true; resolution=preferred
+build_only=false; framework=false; vm=false; smoke=true; boot_theme=false; greeter=true; autologin=false; resolution=preferred
 if systemd-detect-virt --vm --quiet; then
   if [[ $(systemd-detect-virt --vm) =~ ^(kvm|qemu)$ ]]; then vm=true; fi
 fi
@@ -31,6 +32,7 @@ while (( $# )); do
     --vm) vm=true;;
     --no-smoke) smoke=false;;
     --boot-theme) boot_theme=true;;
+    --autologin) autologin=true;;
     --tty) greeter=false;;
     --resolution)
       shift
@@ -48,6 +50,16 @@ user=$(id -un)
 [[ $user =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo 'Unsupported user name.' >&2; exit 1; }
 if $framework && $vm; then echo 'Framework physical hardware and VM profiles are mutually exclusive.' >&2; exit 2; fi
 if [[ $resolution != preferred ]] && ! $vm; then echo '--resolution is for the VM profile. Configure other monitors in the local Nix configuration.' >&2; exit 2; fi
+if $autologin; then
+  if ! $greeter; then echo '--autologin requires greetd; do not combine it with --tty.' >&2; exit 2; fi
+  root_source=$(findmnt --noheadings --output SOURCE --target /)
+  root_source=${root_source%%\[*}
+  if [[ ! -b $root_source ]] || ! lsblk --inverse --noheadings --raw --output TYPE -- "$root_source" | grep -qw crypt; then
+    echo '--autologin requires an encrypted root device; cannot establish encryption of the running root. No changes made.' >&2
+    exit 2
+  fi
+  printf '%s\n' 'Autologin requested. Enable this only if every cold boot requires authenticated disk unlock; a crypt device does not prove manual authentication.'
+fi
 base=/etc/nixos
 candidate=/etc/nixonomicon
 [[ ! -e $candidate && ! -L $candidate ]] || { echo "Candidate already exists at $candidate. Inspect it; refusing to overwrite. For rebuilds use nix-switch." >&2; exit 1; }
@@ -72,7 +84,7 @@ if sudo test -f "$candidate/flake.lock"; then sudo chmod u+rw "$candidate/flake.
 for f in configuration.nix hardware-configuration.nix; do
   sudo install -m 0600 "$base/$f" "$candidate/local/$f"
 done
-printf '{ ... }: { nixonomicon = { enable = true; user = "%s"; managedInstall = true; loginManager = %s; smoke.enable = %s; display.mode = "%s"; }; }\n' "$user" "$greeter" "$smoke" "$resolution" | sudo tee "$candidate/local/host.nix" >/dev/null
+printf '{ ... }: { nixonomicon = { enable = true; user = "%s"; managedInstall = true; loginManager = %s; autologin = %s; smoke.enable = %s; display.mode = "%s"; }; }\n' "$user" "$greeter" "$autologin" "$smoke" "$resolution" | sudo tee "$candidate/local/host.nix" >/dev/null
 sudo chmod 600 "$candidate/local/host.nix"
 sudo chown -R root:root "$candidate"
 if $framework; then sudo install -m 0600 /dev/null "$candidate/local/framework-13-pro"; fi
@@ -86,7 +98,11 @@ if $build_only; then
   printf 'Build succeeded. Activate with: sudo env NIX_CONFIG="experimental-features = nix-command flakes" nixos-rebuild switch --flake %q --no-write-lock-file\n' "$flake"
 else
   sudo env NIX_CONFIG='experimental-features = nix-command flakes' nixos-rebuild switch --flake "$flake" --no-write-lock-file
-  printf '\nActivated. Save work, then reboot and sign in with your existing password.\n'
+  if $autologin; then
+    printf '\nActivated. Reboot, unlock the encrypted root and the initial desktop session will start. Logout returns to the password greeter.\n'
+  else
+    printf '\nActivated. Save work, then reboot and sign in with your existing password.\n'
+  fi
   if ! $greeter; then echo 'From a TTY, run start-hyprland after signing in.'; fi
   echo 'Future rebuilds: nix-switch'
 fi
