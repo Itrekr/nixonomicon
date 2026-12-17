@@ -24,7 +24,8 @@ in {
     nix.settings.experimental-features = [ "nix-command" "flakes" ];
     programs.hyprland = { enable = true; xwayland.enable = lib.mkDefault true; };
     programs.zsh.enable = true;
-    users.users.${cfg.user}.shell = lib.mkDefault pkgs.zsh;
+    # Prefer Zsh over NixOS's normal-user default, while respecting explicit host settings.
+    users.users.${cfg.user}.shell = lib.mkOverride 900 pkgs.zsh;
     programs.dconf.enable = true;
     hardware.graphics.enable = lib.mkDefault true;
     security.polkit.enable = true;
