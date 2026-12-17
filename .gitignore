@@ -1,0 +1,9 @@
+/local/
+/result
+/result-*
+__pycache__/
+*.pyc
+.env
+*.key
+*.pem
+*.log

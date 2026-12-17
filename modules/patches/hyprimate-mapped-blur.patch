@@ -1,0 +1,33 @@
+diff --git a/src/compositors/hyprland/shader/WindowRenderer.cpp b/src/compositors/hyprland/shader/WindowRenderer.cpp
+--- a/src/compositors/hyprland/shader/WindowRenderer.cpp
++++ b/src/compositors/hyprland/shader/WindowRenderer.cpp
+@@ -841,8 +841,6 @@
+         }
+         request.input = input;
+         request.image = image;
+-        const auto &mapped_shape = draw.canvas->mapped_blur_shape();
+-        request.mapped_shape = mapped_shape;
+         const bool mapped_pair = draw.canvas->mapped_blur_requested();
+         const auto &lifecycle = program->program.package().window_lifecycle;
+         const auto worker_version = lifecycle ? lifecycle->worker_version.value_or(0) : 0;
+@@ -1094,7 +1092,8 @@
+         const WindowPose *pose = request.pose;
+         const auto &input = request.input;
+         const auto &image = request.image;
+-        const auto &mapped_shape = request.mapped_shape;
++        // Read the live handle only after prepare_mapped_blur() populates it.
++        const auto &mapped_shape = draw.canvas->mapped_blur_shape();
+         const auto &monitor = request.monitor;
+         auto &ctx = *request.ctx;
+         Source &source = request.source;
+diff --git a/src/compositors/hyprland/shader/WindowRendererPrivate.hpp b/src/compositors/hyprland/shader/WindowRendererPrivate.hpp
+--- a/src/compositors/hyprland/shader/WindowRendererPrivate.hpp
++++ b/src/compositors/hyprland/shader/WindowRendererPrivate.hpp
+@@ -47,7 +47,6 @@
+         PHLMONITOR monitor;
+         hyprland::Image input;
+         SP<Render::ITexture> image;
+-        hyprland::Image mapped_shape;
+ 
+         // Engaged by the preparation step at the historical lending points.
+         std::optional<CaptureGuard> capture_guard;

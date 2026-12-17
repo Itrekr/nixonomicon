@@ -1,0 +1,140 @@
+--- a/effects/wasm-smoke/stage.py
++++ b/effects/wasm-smoke/stage.py
+@@ -1,5 +1,6 @@
+ parameters = {
+     'cfg_eye': {'type':'bool','default':False},
+     'cfg_drag_hold':fl(0, 0, 1),
++    'cfg_grid': {'type':'int','default':320,'min':128,'max':320},
+     'cfg_color': {'type':'vec4','default':[0,0,0,0]},
+     'cfg_density':fl(1, .25, 2), 'cfg_drag_follow':fl(0, 0, 1), 'cfg_mass':fl(.45, .15, 1),
+--- a/effects/wasm-smoke/simulation.cpp
++++ b/effects/wasm-smoke/simulation.cpp
+@@ -1,5 +1,6 @@
+ #include "parameter_indices.hpp"
+ #include "window/smoke/SmokeDetail.hpp"
+ #include "window/smoke/Smoke.hpp"
++#include "ConjurationPolicy.hpp"
+ 
+ using namespace hyprimate;
+--- a/effects/wasm-smoke/simulation.cpp
++++ b/effects/wasm-smoke/simulation.cpp
+@@ -2,5 +2,7 @@
+     SmokeParams movement{};
+     double transit_turbulence = 0.65;
+     bool eye = false;
++    std::uint32_t grid_limit = 320;
+ };
++conjuration::MotionHold motion_hold;
+ struct FluidHistory {
+--- a/effects/wasm-smoke/simulation.cpp
++++ b/effects/wasm-smoke/simulation.cpp
+@@ -1,3 +1,6 @@
+     cfg.eye = eye.words[0] != 0;
+     if (!scalar(PARAM_CFG_DRAG_HOLD, cfg.movement.drag_hold)) return false;
++    HyprimateParameterV1 grid{};
++    if (!parameter(PARAM_CFG_GRID, HYPRIMATE_INT, grid)) return false;
++    cfg.grid_limit = std::clamp(grid.words[0], 128u, 320u);
+     if(!scalar(CFG_STRENGTH,cfg.movement.strength) || !scalar(CFG_TURBULENCE,cfg.movement.turbulence) ||
+--- a/effects/wasm-smoke/simulation.cpp
++++ b/effects/wasm-smoke/simulation.cpp
+@@ -1,4 +1,5 @@
+     if (hyprimate_window_observation(&o) != 0 || !read_config()) return -1;
++    motion_hold = {};
+     model.seed(o.acquisition_seed); begun=true; return 0;
+ }
+ extern "C" HYPRIMATE_ENTRY("observe") std::int32_t observe() {
+--- a/effects/wasm-smoke/simulation.cpp
++++ b/effects/wasm-smoke/simulation.cpp
+@@ -1,17 +1,26 @@
+     const bool dying = o.flags & HYPRIMATE_WINDOW_DYING;
+     const bool movement = o.flags & HYPRIMATE_WINDOW_MOVEMENT_ENABLED;
+     const bool pointer_drag = !dying && movement && (o.flags & HYPRIMATE_WINDOW_MOVE_HELD);
++    const bool resize_grab = !dying && movement && (o.flags & HYPRIMATE_WINDOW_RESIZE_HELD);
++    const bool motion_enabled = !dying && movement && cfg.movement.strength > 0 &&
++        !(o.flags & (HYPRIMATE_WINDOW_WORKSPACE_MOVING | HYPRIMATE_WINDOW_WORKSPACE_BYPASS));
+     if (!dying && !(o.flags & HYPRIMATE_WINDOW_OPEN_ENABLED) && model.opening()) model.reset();
+     if (!dying && !movement) model.stop_motion();
+-    if (!dying && movement && cfg.movement.strength > 0 &&
+-        (o.motion_flags & HYPRIMATE_WINDOW_MOTION_SAMPLE) &&
+-        (o.motion_flags & (HYPRIMATE_WINDOW_TRANSLATED | HYPRIMATE_WINDOW_RESIZED))) {
+-        const auto a = box(o.motion_from_capture), b = box(o.motion_capture);
+-        model.drive({b.x + b.w * .5 - a.x - a.w * .5, b.y + b.h * .5 - a.y - a.h * .5},
++    const auto rect = [](const double (&v)[4]) {return conjuration::Rect{v[0],v[1],v[2],v[3]};};
++    const bool raw_sample = (o.motion_flags & HYPRIMATE_WINDOW_MOTION_SAMPLE) &&
++        (o.motion_flags & (HYPRIMATE_WINDOW_TRANSLATED | HYPRIMATE_WINDOW_RESIZED));
++    const bool presented_sample = (o.motion_flags & HYPRIMATE_WINDOW_PRESENTED_GEOMETRY) &&
++        (o.motion_flags & HYPRIMATE_WINDOW_SELECTED_MOTION_ACTIVE);
++    const auto delta = conjuration::choose_motion(raw_sample,
++        conjuration::delta(rect(o.motion_from_capture),rect(o.motion_capture)),
++        presented_sample,conjuration::delta(rect(o.previous_presented_body),rect(o.presented_body)));
++    const bool actual_motion = motion_enabled && conjuration::meaningful(delta);
++    if (actual_motion) {
++        model.drive({delta.x,delta.y},
+             (o.motion_flags & HYPRIMATE_WINDOW_LAYOUT_ANIMATED) &&
+-                !(o.flags & HYPRIMATE_WINDOW_WORKSPACE_MOVING) &&
+-                !(pointer_drag && cfg.movement.drag_follow == 1.0),
+-            {b.w - a.w, b.h - a.h});
++                !(pointer_drag && cfg.movement.drag_follow == 1.0), {delta.w,delta.h});
+     }
+     auto params = cfg.movement;
++    params.motion_hold = motion_hold.update(o.delta_s,motion_enabled,
++        pointer_drag || resize_grab,actual_motion);
+     if (dying) {
+--- a/effects/wasm-smoke/simulation.cpp
++++ b/effects/wasm-smoke/simulation.cpp
+@@ -1,3 +1,3 @@
+-    // Keep ownership during a held drag even before a positive-time solver step.
+-    const bool held_smoke = pointer_drag && params.strength > 0 && params.drag_hold > 0;
++    // Keep ownership during grabs and short layout gaps, even on a zero-time step.
++    const bool held_smoke = params.motion_hold > 0 && params.strength > 0 && params.drag_hold > 0;
+     result.status=(model.active() || held_smoke)?HYPRIMATE_WINDOW_DRAW:HYPRIMATE_WINDOW_COMPLETE;
+--- a/effects/wasm-smoke/simulation.cpp
++++ b/effects/wasm-smoke/simulation.cpp
+@@ -1,8 +1,6 @@
+     } else {
+-        const bool wide = d.x >= d.y;
+-        const double ratio = wide ? d.y / d.x : d.x / d.y;
+-        const auto short_side = static_cast<std::uint32_t>(std::max(16.0, std::round(320 * ratio)));
+-        width = wide ? 320u : short_side;
+-        height = wide ? short_side : 320u;
++        const auto grid = conjuration::grid(d.x,d.y,cfg.grid_limit);
++        width = grid.w;
++        height = grid.h;
+     }
+     FluidHistory staged = acknowledged;
+--- a/effects/wasm-smoke/simulation.cpp
++++ b/effects/wasm-smoke/simulation.cpp
+@@ -1,7 +1,12 @@
+     const Box bounds{(f.size.x - d.x) * .5 + f.offset.x,
+                      (f.size.y - d.y) * .5 + f.offset.y, d.x, d.y};
+-    pose.bounds[0] = bounds.x - 2;
+-    pose.bounds[1] = bounds.y - 2;
+-    pose.bounds[2] = bounds.w + 4;
+-    pose.bounds[3] = bounds.h + 4;
++    conjuration::Rect raster{bounds.x-2,bounds.y-2,bounds.w+4,bounds.h+4};
++    if (!capture && (o.event == HYPRIMATE_MOVE || o.event == HYPRIMATE_RESIZE)) {
++        const auto rect = [](const double (&v)[4]) {return conjuration::Rect{v[0],v[1],v[2],v[3]};};
++        raster = conjuration::visible_bounds(raster,rect(o.capture),rect(o.screen));
++    }
++    pose.bounds[0] = raster.x;
++    pose.bounds[1] = raster.y;
++    pose.bounds[2] = raster.w;
++    pose.bounds[3] = raster.h;
+     if (capture) {
+--- a/src/window/smoke/Smoke.hpp
++++ b/src/window/smoke/Smoke.hpp
+@@ -1,3 +1,4 @@
+         double drag_follow = 0;
+         double drag_hold = 0;  // minimum smoke while the move grab remains held
++        double motion_hold = 0; // 0..1 weight for grab or recent layout motion
+     };
+--- a/src/window/smoke/Smoke.cpp
++++ b/src/window/smoke/Smoke.cpp
+@@ -1,4 +1,5 @@
+-            const double held_floor = pointer_drag && !TRANSITION && m_params.strength > 0
+-                ? safe_param(params.drag_hold, 0.0, 0.0, 1.0) : 0.0;
++            const double hold_weight = pointer_drag ? 1.0 : safe_param(params.motion_hold,0.0,0.0,1.0);
++            const double held_floor = !TRANSITION && m_params.strength > 0
++                ? hold_weight * safe_param(params.drag_hold, 0.0, 0.0, 1.0) : 0.0;
+             const double MOTION_TARGET = std::max(held_floor,
+                 smoothstep(20.0, 260.0, m_motion_speed * m_params.strength));

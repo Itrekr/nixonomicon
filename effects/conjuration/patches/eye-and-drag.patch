@@ -1,0 +1,156 @@
+diff --git a/effects/wasm-smoke/stage.py b/effects/wasm-smoke/stage.py
+--- a/effects/wasm-smoke/stage.py
++++ b/effects/wasm-smoke/stage.py
+@@ -42,6 +42,8 @@
+ def fl(default, low, high):
+     return {'type':'float', 'default':default, 'min':low, 'max':high}
+ parameters = {
++    'cfg_eye': {'type':'bool','default':False},
++    'cfg_drag_hold':fl(0, 0, 1),
+     'cfg_color': {'type':'vec4','default':[0,0,0,0]},
+     'cfg_density':fl(1, .25, 2), 'cfg_drag_follow':fl(0, 0, 1), 'cfg_mass':fl(.45, .15, 1),
+     'cfg_reform':fl(.48, .15, 1.5), 'cfg_roundness':fl(.7, 0, 1), 'cfg_settle_speed':fl(1, .1, 2),
+diff --git a/effects/wasm-smoke/simulation.cpp b/effects/wasm-smoke/simulation.cpp
+--- a/effects/wasm-smoke/simulation.cpp
++++ b/effects/wasm-smoke/simulation.cpp
+@@ -21,6 +21,7 @@
+ struct Config {
+     SmokeParams movement{};
+     double transit_turbulence = 0.65;
++    bool eye = false;
+ };
+ struct FluidHistory {
+     SmokeFrame frame{};
+@@ -54,6 +55,10 @@
+     return true;
+ }
+ bool read_config() {
++    HyprimateParameterV1 eye{};
++    if (!parameter(PARAM_CFG_EYE, HYPRIMATE_BOOL, eye)) return false;
++    cfg.eye = eye.words[0] != 0;
++    if (!scalar(PARAM_CFG_DRAG_HOLD, cfg.movement.drag_hold)) return false;
+     if(!scalar(CFG_STRENGTH,cfg.movement.strength) || !scalar(CFG_TURBULENCE,cfg.movement.turbulence) ||
+        !scalar(CFG_TRAIL,cfg.movement.trail) || !scalar(CFG_TRAIL_LENGTH,cfg.movement.trail_length) ||
+        !scalar(CFG_LIFETIME,cfg.movement.trail_lifetime) || !scalar(CFG_THICKNESS,cfg.movement.trail_thickness) ||
+@@ -72,6 +77,29 @@
+     HyprimateParameterV1 p{HYPRIMATE_INT,0,{v,0,0,0}}; return hyprimate_set_parameter(i,&p);
+ }
+ SmokeRoute edge_route(const HyprimateWindowObservationV1 &o) {
++    // Nixonomicon: match the wallpaper's centred 1440x900 design space.
++    // The host supplies screen and capture in the same logical coordinates.
++    // Opening uses the settled capture; closing uses the current capture.
++    if (cfg.eye) {
++        const auto screen = box(o.screen);
++        const auto capture = box(o.event == HYPRIMATE_OPEN ? o.rest_capture : o.capture);
++        if (std::isfinite(screen.x) && std::isfinite(screen.y) &&
++            std::isfinite(screen.w) && std::isfinite(screen.h) &&
++            std::isfinite(capture.x) && std::isfinite(capture.y) &&
++            std::isfinite(capture.w) && std::isfinite(capture.h) &&
++            screen.w > 0 && screen.h > 0 && capture.w > 0 && capture.h > 0) {
++            const double scale = std::min(screen.w / 1440.0, screen.h / 900.0);
++            const Vec2 delta{screen.x + screen.w * .5 - (capture.x + capture.w * .5),
++                screen.y + screen.h * .5 - 36.0 * scale - (capture.y + capture.h * .5)};
++            const double reach = std::hypot(delta.x, delta.y);
++            if (std::isfinite(reach) && reach <= 8192.0) {
++                const Vec2 direction = reach > 1e-6 ? Vec2{delta.x / reach, delta.y / reach}
++                    : Vec2{0.0, -1.0};
++                return {.edge = true, .direction = direction, .reach = reach, .eye = true};
++            }
++        }
++        // Bad geometry: use the ordinary host-authorised route instead.
++    }
+     if (!(o.edge_frame[0] > 0) || !std::isfinite(o.edge_frame[0])) return {};
+     Vec2 direction{};
+     switch (o.edge) {
+@@ -202,4 +230,6 @@
+     model.advance(std::min(o.delta_s, STALL_SECONDS), size, params, pointer_drag);
+     HyprimateWindowStepResultV1 result{};
+-    result.status=model.active()?HYPRIMATE_WINDOW_DRAW:HYPRIMATE_WINDOW_COMPLETE;
++    // Keep ownership during a held drag even before a positive-time solver step.
++    const bool held_smoke = pointer_drag && params.strength > 0 && params.drag_hold > 0;
++    result.status=(model.active() || held_smoke)?HYPRIMATE_WINDOW_DRAW:HYPRIMATE_WINDOW_COMPLETE;
+     if (result.status == HYPRIMATE_WINDOW_DRAW &&
+diff --git a/src/window/smoke/Smoke.hpp b/src/window/smoke/Smoke.hpp
+--- a/src/window/smoke/Smoke.hpp
++++ b/src/window/smoke/Smoke.hpp
+@@ -73,6 +73,7 @@
+     // Where opening smoke enters or closing smoke leaves.
+     struct SmokeRoute {
+         bool edge = false;  // false: inside the window
+-        Vec2 direction;  // unit, from the window toward the screen edge
+-        double reach = 0;  // capture centre to that edge along direction, logical px
++        Vec2 direction;  // unit, from the window toward the screen edge or eye
++        double reach = 0;  // capture centre to that target along direction, logical px
++        bool eye = false;  // Nixonomicon: converge to a finite point at the wallpaper eye
+     };
+@@ -90,5 +91,6 @@
+         double density = 1;
+         double variation = 0.5;
+         double drag_follow = 0;
++        double drag_hold = 0;  // minimum smoke while the move grab remains held
+     };
+ 
+diff --git a/src/window/smoke/SmokeTransit.cpp b/src/window/smoke/SmokeTransit.cpp
+--- a/src/window/smoke/SmokeTransit.cpp
++++ b/src/window/smoke/SmokeTransit.cpp
+@@ -97,7 +97,8 @@
+         const Vec2 SIDE{.x = -D.y, .y = D.x};
+         const double SPAN = (std::abs(SIDE.x) * WINDOW.x) + (std::abs(SIDE.y) * WINDOW.y);
+         const double DEPTH = (std::abs(D.x) * WINDOW.x) + (std::abs(D.y) * WINDOW.y);
+-        const double ALONG = centred(m_draw[0]) * 0.75 * SPAN * VARIATION;
++        // An eye route starts/ends at a point, not at a random edge location.
++        const double ALONG = m_route.eye ? 0.0 : centred(m_draw[0]) * 0.75 * SPAN * VARIATION;
+         const auto UV = [&](Vec2 point) {
+             return Vec2{.x = std::clamp((point.x / m_frame.size.x) + 0.5, 0.0, 1.0),
+                 .y = std::clamp((point.y / m_frame.size.y) + 0.5, 0.0, 1.0)};
+@@ -130,6 +131,7 @@
+             const double FILL = smoothstep(0.46, 0.94, P);
++            const Vec2 seed_half = m_route.eye ? Vec2{.x = 10.0, .y = 6.0} : mul(MASS.half, 0.5);
+             half = blend(
+-                blend(mul(MASS.half, 0.5), MASS.half, smoothstep(0.05, 0.5, P)), WINDOW, FILL);
++                blend(seed_half, MASS.half, smoothstep(0.05, 0.5, P)), WINDOW, FILL);
+             radius = std::min(half.x, half.y) * (1.0 - smoothstep(0.6, 0.95, P));
+             transit = 1.0 - smoothstep(0.9, 1.0, P);
+             smoke = blend(m_start_smoke, 0.0, std::clamp((P - 0.42) / 0.58, 0.0, 1.0));
+@@ -172,7 +174,8 @@
+             const double BACK = -0.3 * LOOP * smoothstep(0.0, 0.2, P);
+             const double ANGLE = (-0.5 * PI) - (PI * smoothstep(0.18, 0.5, P));
+             const double DEPART = std::clamp((P - 0.44) / 0.56, 0.0, 1.0);
+-            const double EXIT = m_route.reach + (1.2 * std::max(MASS.half.x, MASS.half.y)) + 40.0;
++            const double EXIT = m_route.eye ? m_route.reach
++                : m_route.reach + (1.2 * std::max(MASS.half.x, MASS.half.y)) + 40.0;
+             const double DISTANCE = (EXIT - dot(ORIGIN, D) - BACK) * std::pow(DEPART, 1.7);
+             const double SERPENT =
+                 LOOP * 0.35 * std::sin((DEPART * 2.0 * PI * 1.2) + (6.28 * m_draw[3] * VARIATION)) *
+@@ -184,6 +187,12 @@
+                 blend(Vec2{.x = TINY, .y = TINY}, mul(MASS.half, 0.6), smoothstep(0.0, 0.22, P)),
+                 MASS.half,
+                 smoothstep(0.44, 0.7, P));
++            if (m_route.eye) {
++                // Preserve the rolling departure, then pull the head into the eye.
++                const double converge = smoothstep(0.70, 1.0, P);
++                head = blend(head, mul(D, m_route.reach), converge);
++                half = blend(half, Vec2{.x = 10.0, .y = 6.0}, converge);
++            }
+             radius = std::min(half.x, half.y);
+             smoke = blend(m_start_smoke, 1.0, smoothstep(0.03, 0.78, P));
+             presence = blend(m_start_presence, 0.0, smoothstep(0.8, 1.0, P));
+diff --git a/src/window/smoke/Smoke.cpp b/src/window/smoke/Smoke.cpp
+--- a/src/window/smoke/Smoke.cpp
++++ b/src/window/smoke/Smoke.cpp
+@@ -126,9 +126,13 @@
+             const double DEFORMATION_SPEED =
+                 RESIZE_DELTA > 0 ? std::hypot(SPEED, std::min(RESIZE_DELTA / STEP, MAX_SPEED))
+                                  : SPEED;
+             m_motion_speed = blend(m_motion_speed, DEFORMATION_SPEED, 1.0 - std::exp(-STEP / 0.12));
+-            const double MOTION_TARGET =
+-                smoothstep(20.0, 260.0, m_motion_speed * m_params.strength);
++            // A move grab is an interaction state, not a velocity threshold. Keep
++            // the smoke body alive even on slow motion, reversals and held pauses.
++            const double held_floor = pointer_drag && !TRANSITION && m_params.strength > 0
++                ? safe_param(params.drag_hold, 0.0, 0.0, 1.0) : 0.0;
++            const double MOTION_TARGET = std::max(held_floor,
++                smoothstep(20.0, 260.0, m_motion_speed * m_params.strength));
+             const double MOTION_TAU = MOTION_TARGET > m_motion_smoke ? 0.16 : REFORM;
+             m_motion_smoke =
+                 blend(m_motion_smoke, MOTION_TARGET, 1.0 - std::exp(-STEP / MOTION_TAU));

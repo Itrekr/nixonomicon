@@ -1,0 +1,87 @@
+// Presentation only. Plymouth owns input; cryptsetup owns authentication.
+// This script never receives password text or installs a keyboard callback.
+w=Window.GetWidth(); h=Window.GetHeight();
+Window.SetBackgroundTopColor(0.067,0.067,0.067);
+Window.SetBackgroundBottomColor(0.031,0.031,0.031);
+// Identical aspect-preserving 1440 x 900 geometry to the desktop locker.
+u=Math.Min(w/1440,h/900); cx=w/2; cy=(h-900*u)/2+414*u;
+size=Math.Max(1,Math.Int(512*u));
+fieldW=Math.Max(1,Math.Int(260*u)); fieldH=Math.Max(24,Math.Int(40*u));
+fieldY=Math.Min(cy+252*u,h-fieldH-42*u);
+bg=Sprite(Image("background.png").Scale(w,h)); bg.SetPosition(0,0,-10);
+// The ocean is a compact lower-band animation; avoid a full-screen frame atlas.
+seaH=Math.Max(1,Math.Int(h/3));
+for(i=0;i<48;i++){ seaFrames[i]=Image("sea-"+i+".png").Scale(w,seaH); }
+sea=Sprite(seaFrames[0]); sea.SetPosition(0,h-seaH,-5);
+for(i=0;i<25;i++){ frames[i]=Image("seal-"+i+".png").Scale(size,size); }
+seal=Sprite(frames[0]); seal.SetPosition(cx-size/2,cy-size/2,0);
+faultFrame=Image("seal-fault.png").Scale(size,size);
+field=Sprite(Image("field.png").Scale(fieldW,fieldH)); field.SetPosition(cx-fieldW/2,fieldY,1); field.SetOpacity(0);
+labelW=Math.Max(1,Math.Int(120*u)); labelH=Math.Max(1,Math.Int(32*u));
+label=Sprite(Image("prompt.png").Scale(labelW,labelH)); label.SetPosition(cx-labelW/2,fieldY+(fieldH-labelH)/2,3); label.SetOpacity(0);
+mask=Sprite(); mask.SetOpacity(0);
+detail=Sprite(); detail.SetOpacity(0);
+notice=Sprite(); notice.SetOpacity(0);
+question=Sprite(); question.SetOpacity(0);
+answer=Sprite(); answer.SetOpacity(0);
+progressW=Math.Max(1,Math.Int(216*u)); progressH=Math.Max(1,Math.Int(36*u));
+for(i=0;i<10;i++){ progressFrames[i]=Image("progress-"+i+".png").Scale(progressW,progressH); }
+progressArt=Sprite(progressFrames[0]); progressArt.SetPosition(cx-progressW/2,fieldY+(fieldH-progressH)/2,2); progressArt.SetOpacity(0);
+frame=0; opening=0; promptShown=0; tick=0; seaIndex=0; retryTicks=0; dismissed=0; lastPrompt=""; progressIndex=0;
+fun centered(sprite,img,y,z) {
+  // Long device labels must fit the screen, even on smaller boot displays.
+  if(img.GetWidth()>w*0.88) img=img.Scale(Math.Int(w*0.88),Math.Max(1,Math.Int(img.GetHeight()*w*0.88/img.GetWidth())));
+  sprite.SetImage(img); sprite.SetPosition((w-img.GetWidth())/2,y,z); sprite.SetOpacity(1);
+}
+fun password_callback(prompt,bullets) {
+  // A repeated prompt after dismissal is a retry cue, NOT a cryptographic verdict.
+  // Repeated bullet-count updates while typing are not retries.
+  if(!global.promptShown && global.dismissed && prompt==global.lastPrompt) global.retryTicks=24;
+  global.lastPrompt=prompt; global.dismissed=0; global.opening=0; global.promptShown=1; global.frame=0;
+  if(global.retryTicks==0) seal.SetImage(frames[0]);
+  progressArt.SetOpacity(0); field.SetOpacity(1); question.SetOpacity(0); answer.SetOpacity(0);
+  if(bullets==0) { label.SetOpacity(1); mask.SetOpacity(0); }
+  else {
+    label.SetOpacity(0); local.dots="";
+    for(j=0;j<Math.Min(bullets,12);j++) local.dots=local.dots+"• ";
+    if(bullets>12) local.dots=local.dots+"…";
+    local.img=Image.Text(local.dots,0.88,0.87,0.84,1,"Sans 14");
+    if(local.img.GetWidth()>fieldW*0.88) local.img=local.img.Scale(Math.Int(fieldW*0.88),Math.Max(1,Math.Int(local.img.GetHeight()*fieldW*0.88/local.img.GetWidth())));
+    centered(mask,local.img,fieldY+(fieldH-local.img.GetHeight())/2,3);
+  }
+  // Keep the real device prompt, especially on hosts with multiple LUKS devices.
+  centered(detail,Image.Text(prompt,0.62,0.62,0.59,1,"Sans 11"),fieldY+fieldH+10*u,3);
+}
+fun normal_callback() {
+  label.SetOpacity(0); field.SetOpacity(0); mask.SetOpacity(0); detail.SetOpacity(0); question.SetOpacity(0); answer.SetOpacity(0);
+  global.retryTicks=0;
+  if(global.promptShown) { global.dismissed=1; global.opening=1; global.frame=0; global.promptShown=0; }
+  if(Plymouth.GetMode()=="boot") { progressArt.SetImage(progressFrames[global.progressIndex]); progressArt.SetOpacity(1); }
+}
+fun question_callback(prompt,entry) {
+  label.SetOpacity(0); field.SetOpacity(0); mask.SetOpacity(0); detail.SetOpacity(0); progressArt.SetOpacity(0);
+  global.opening=0; global.promptShown=0; global.retryTicks=0; seal.SetImage(frames[0]);
+  centered(question,Image.Text(prompt,0.85,0.84,0.80,1,"Sans 14"),fieldY,3);
+  centered(answer,Image.Text(entry,0.85,0.84,0.80,1,"Sans 14"),fieldY+fieldH,3);
+}
+fun message_callback(message) {
+  if(message=="") notice.SetOpacity(0);
+  else centered(notice,Image.Text(message,0.82,0.80,0.76,1,"Sans 11"),h*0.94,4);
+}
+fun progress_callback(duration,progress) {
+  global.progressIndex=Math.Int(Math.Clamp(progress,0,1)*9);
+  progressArt.SetImage(progressFrames[global.progressIndex]);
+}
+fun refresh_callback() {
+  global.tick++;
+  // Up to 50 refreshes/s; four ticks per ocean frame gives gentle, looping movement.
+  if(global.tick%4==0){ global.seaIndex=(global.seaIndex+1)%48; sea.SetImage(seaFrames[global.seaIndex]); }
+  if(global.retryTicks>0){ global.retryTicks--; if(global.retryTicks>0) seal.SetImage(faultFrame); else seal.SetImage(frames[0]); }
+  else if(global.opening && global.tick%2==0){ global.frame=Math.Min(24,global.frame+1); seal.SetImage(frames[global.frame]); if(global.frame==24) global.opening=0; }
+}
+Plymouth.SetDisplayPasswordFunction(password_callback);
+Plymouth.SetDisplayNormalFunction(normal_callback);
+Plymouth.SetDisplayQuestionFunction(question_callback);
+Plymouth.SetMessageFunction(message_callback);
+Plymouth.SetBootProgressFunction(progress_callback);
+Plymouth.SetRefreshFunction(refresh_callback);

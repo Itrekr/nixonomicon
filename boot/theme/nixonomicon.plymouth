@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Nixonomicon
+Description=Obsidian ritual seal
+ModuleName=script
+
+[script]
+ImageDir=/share/plymouth/themes/nixonomicon
+ScriptFile=/share/plymouth/themes/nixonomicon/nixonomicon.script

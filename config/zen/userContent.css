@@ -1,0 +1,5 @@
+/* Only browser-owned internal pages; do not recolour customer websites. */
+@-moz-document url("about:home"), url("about:newtab"), url("about:blank") {
+  :root { color-scheme: dark; --newtab-background-color: #141517 !important; --newtab-background-color-secondary: #202225 !important; --newtab-text-primary-color: #e3e5e7 !important; --newtab-primary-action-background: #ff7417 !important; }
+  body { background-color: #141517 !important; color: #e3e5e7 !important; }
+}

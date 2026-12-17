@@ -1,0 +1,56 @@
+{ config, lib, pkgs, ... }:
+let
+  cfg = config.nixonomicon;
+  display = pkgs.writeShellScriptBin "nixonomicon-display" ''
+    export PATH=${config.programs.hyprland.package}/bin:$PATH
+    exec ${pkgs.bash}/bin/bash ${./scripts/display.sh} "$@"
+  '';
+  switch = pkgs.writeShellScriptBin "nix-switch" ''
+    exec sudo nixos-rebuild switch --flake path:/etc/nixonomicon#desktop --no-write-lock-file "$@"
+  '';
+in {
+  imports = [ ./modules ./modules/smoke.nix ];
+  options.nixonomicon = {
+    user = lib.mkOption { type = lib.types.str; default = ""; description = "Existing local desktop account; no new account or password is created."; };
+    loginManager = lib.mkOption { type = lib.types.bool; default = true; description = "Install a password-authenticated greetd login on minimal hosts."; };
+    display.mode = lib.mkOption { type = lib.types.str; default = "preferred"; };
+    display.scale = lib.mkOption { type = lib.types.either lib.types.str lib.types.number; default = "auto"; };
+    display.frameworkPanel = lib.mkOption { type = lib.types.bool; default = false; };
+    vmGuest = lib.mkOption { type = lib.types.bool; default = false; };
+    managedInstall = lib.mkOption { type = lib.types.bool; default = false; description = "The public installer manages /etc/nixonomicon."; };
+  };
+  config = lib.mkIf cfg.enable {
+    assertions = [{ assertion = cfg.user != "" && builtins.hasAttr cfg.user config.users.users; message = "Nixonomicon requires an existing local user. Set nixonomicon.user."; }];
+    nix.settings.experimental-features = [ "nix-command" "flakes" ];
+    programs.hyprland = { enable = true; xwayland.enable = lib.mkDefault true; };
+    programs.zsh.enable = true;
+    users.users.${cfg.user}.shell = lib.mkDefault pkgs.zsh;
+    programs.dconf.enable = true;
+    hardware.graphics.enable = lib.mkDefault true;
+    security.polkit.enable = true;
+    security.rtkit.enable = lib.mkDefault true;
+    security.pam.services.hyprlock = {};
+    services.upower.enable = true;
+    services.pipewire = { enable = lib.mkDefault true; alsa.enable = lib.mkDefault true; pulse.enable = lib.mkDefault true; wireplumber.enable = lib.mkDefault true; };
+    services.greetd = lib.mkIf cfg.loginManager {
+      enable = true;
+      useTextGreeter = true;
+      settings.default_session = {
+        command = "${pkgs.tuigreet}/bin/tuigreet --time --cmd ${config.programs.hyprland.package}/bin/start-hyprland";
+        user = "greeter";
+      };
+    };
+    systemd.services.greetd = lib.mkIf cfg.loginManager { after = [ "home-manager-${cfg.user}.service" ]; };
+    fonts.packages = with pkgs; [ dejavu_fonts noto-fonts nerd-fonts.jetbrains-mono ];
+    environment.systemPackages = with pkgs; [ git curl jq mesa-demos display ] ++ lib.optional cfg.managedInstall switch;
+    home-manager.useGlobalPkgs = true;
+    home-manager.useUserPackages = true;
+    home-manager.backupFileExtension = lib.mkDefault "nixonomicon-backup";
+    home-manager.users.${cfg.user} = {
+      imports = [ ./home.nix ];
+      home.username = cfg.user;
+      home.homeDirectory = config.users.users.${cfg.user}.home;
+      home.stateVersion = lib.mkDefault "26.11";
+    };
+  };
+}
