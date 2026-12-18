@@ -77,6 +77,7 @@ let
     [ "$HOME/.config/nixonomicon/lock.png" "202021ff" "e4e1d8ff" "77746eff" "bdbab1ff" ]
     [ "${../assets/lock-twilight.png}" "41404aff" "ded8d9ff" "aaa1adff" "ded8d9ff" ]
     (builtins.readFile ../config/hyprlock.conf));
+  lockPolicy = builtins.readFile ../scripts/lock-policy.sh;
   # Both modes share one guard. Never start a second locker after a native
   # failure: the compositor may still hold a secure session lock.
   safeLock = pkgs.writeShellApplication {
@@ -114,8 +115,25 @@ let
         auto) case "$NIXONOMICON_SOLAR_PHASE" in night) dark=1 ;; dawn|dusk) twilight=1 ;; esac ;;
       esac
       log="$XDG_RUNTIME_DIR/nixonomicon-lock.log"
-      if [ "''${1:-}" = --animated ] || [ "''${1:-}" = --enroll ] || { [ "''${1:-}" != --fallback ] && [ -f "$HOME/.config/nixonomicon/animated-lock" ]; }; then
-        test -r /etc/pam.d/nixonomicon-lock || { echo 'Missing PAM service; use --fallback' >&2; exit 1; }
+      ${lockPolicy}
+      dir="$HOME/.config/nixonomicon"
+      backend=$(nixonomicon_lock_backend "$dir" ${lib.escapeShellArg cfg.lockBackend})
+      case "''${1:-}" in
+        --animated|--enroll) backend=animated ;;
+        --fallback) backend=fallback ;;
+        --manual|"") ;;
+        *) echo "Unknown lock argument: $1" >&2; exit 2 ;;
+      esac
+      # Check prerequisites before attempting a native session lock.
+      # Never attempt a second locker after Quickshell has been launched.
+      if [ "$backend" = animated ] && [ ! -r /etc/pam.d/nixonomicon-lock ]; then
+        case "''${1:-}" in
+          --animated|--enroll) echo 'Missing PAM service; use --fallback' >&2; exit 1 ;;
+        esac
+        echo 'Native PAM service unavailable; selecting Hyprlock before lock acquisition.' >&2
+        backend=fallback
+      fi
+      if [ "$backend" = animated ]; then
         printf '%s\n' 'Nixonomicon: animated Quickshell locker' > "$log"
         # No fallback after an attempted secure lock: the compositor may still own it.
         # Private, short-lived pre-lock capture. Keep it outside the Nix store and
@@ -133,8 +151,7 @@ let
         if [ "''${1:-}" = --enroll ]; then
           echo "Testing the native locker. Use your actual account password to unlock."
           if quickshell -p ${locker}/shell.qml >> "$log" 2>&1 && grep -Fq 'Nixonomicon: secure session confirmed; sealing' "$log" && grep -Fq 'Nixonomicon: PAM success; opening seal' "$log" && grep -Fq 'Nixonomicon: unlock animation completed' "$log"; then
-            mkdir -p "$HOME/.config/nixonomicon"
-            touch "$HOME/.config/nixonomicon/animated-lock"
+            nixonomicon_set_lock_backend "$dir" animated
             echo "Native lock/unlock verified. Animated backend is now selected."
           else
             echo "Native locker was not verified. Selection unchanged. See $log" >&2
@@ -163,12 +180,14 @@ let
   '';
   lockMode = pkgs.writeShellApplication {
     name = "nixonomicon-lock-mode";
+    runtimeInputs = [ pkgs.coreutils ];
     text = ''
+      ${lockPolicy}
       dir="$HOME/.config/nixonomicon"
       case "''${1:-}" in
         animated) exec ${safeLock}/bin/nixonomicon-lock --enroll ;;
-        fallback) rm -f "$dir/animated-lock"; echo "Hyprlock fallback selected (fades only)." ;;
-        status) if [ -f "$dir/animated-lock" ]; then echo animated; else echo fallback; fi ;;
+        fallback) nixonomicon_set_lock_backend "$dir" fallback; echo "Hyprlock fallback selected (fades only)." ;;
+        status) nixonomicon_lock_backend "$dir" ${lib.escapeShellArg cfg.lockBackend} ;;
         *) echo 'Usage: nixonomicon-lock-mode animated|fallback|status'; exit 2 ;;
       esac
     '';
@@ -194,6 +213,7 @@ in {
     manualLockFade = lib.mkOption { type = lib.types.bool; default = true; description = "Manual lock shortcuts fade live windows before requesting the secure lock (up to 340 ms extra); never used for idle/suspend locking."; };
     faultShock = lib.mkOption { type = lib.types.bool; default = true; description = "Single brief contrast-reversal pulse after confirmed authentication failure."; };
     storagePath = lib.mkOption { type = lib.types.str; default = "%h"; };
+    lockBackend = lib.mkOption { type = lib.types.enum [ "animated" "fallback" ]; default = "animated"; description = "Default lock backend for a user without an explicit lock-mode preference."; };
     experimentalLocker = lib.mkEnableOption "manual native locker test command (not bound to idle or shortcuts)";
   };
   config = lib.mkIf cfg.enable {

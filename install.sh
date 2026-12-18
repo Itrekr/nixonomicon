@@ -11,7 +11,9 @@ Options:
   --vm                   Opt in to KVM guest support (auto-detected in KVM)
   --resolution WxH[@Hz]  Explicit guest mode; default is preferred
   --no-smoke             Recovery installation without the experimental effect
-  --boot-theme           Opt in to Plymouth (requires an existing systemd initrd)
+  --fallback-lock        Start with the static Hyprlock recovery backend
+  --boot-theme           Require themed Plymouth (requires an existing systemd initrd)
+  --no-boot-theme        Leave boot presentation unchanged (default: auto if compatible)
   --autologin            Log in once at boot; only for manually unlocked LUKS root
   --tty                  Do not enable greetd; log in on a TTY and start-hyprland
 HELP
@@ -21,7 +23,7 @@ case "${1:-install}" in
   help|--help|-h) usage; exit 0;;
   *) usage >&2; exit 2;;
 esac
-build_only=false; framework=false; vm=false; smoke=true; boot_theme=false; greeter=true; autologin=false; resolution=preferred
+build_only=false; framework=false; vm=false; smoke=true; lock_backend=animated; boot_theme=auto; greeter=true; autologin=false; resolution=preferred
 if systemd-detect-virt --vm --quiet; then
   if [[ $(systemd-detect-virt --vm) =~ ^(kvm|qemu)$ ]]; then vm=true; fi
 fi
@@ -31,7 +33,9 @@ while (( $# )); do
     --framework-13-pro) framework=true;;
     --vm) vm=true;;
     --no-smoke) smoke=false;;
-    --boot-theme) boot_theme=true;;
+    --fallback-lock) lock_backend=fallback;;
+    --boot-theme) boot_theme=on;;
+    --no-boot-theme) boot_theme=off;;
     --autologin) autologin=true;;
     --tty) greeter=false;;
     --resolution)
@@ -84,12 +88,11 @@ if sudo test -f "$candidate/flake.lock"; then sudo chmod u+rw "$candidate/flake.
 for f in configuration.nix hardware-configuration.nix; do
   sudo install -m 0600 "$base/$f" "$candidate/local/$f"
 done
-printf '{ ... }: { nixonomicon = { enable = true; user = "%s"; managedInstall = true; loginManager = %s; autologin = %s; smoke.enable = %s; display.mode = "%s"; }; }\n' "$user" "$greeter" "$autologin" "$smoke" "$resolution" | sudo tee "$candidate/local/host.nix" >/dev/null
+printf '{ ... }: { nixonomicon = { enable = true; user = "%s"; managedInstall = true; loginManager = %s; autologin = %s; smoke.enable = %s; lockBackend = "%s"; bootTheme = "%s"; display.mode = "%s"; }; }\n' "$user" "$greeter" "$autologin" "$smoke" "$lock_backend" "$boot_theme" "$resolution" | sudo tee "$candidate/local/host.nix" >/dev/null
 sudo chmod 600 "$candidate/local/host.nix"
 sudo chown -R root:root "$candidate"
 if $framework; then sudo install -m 0600 /dev/null "$candidate/local/framework-13-pro"; fi
 if $vm; then sudo install -m 0600 /dev/null "$candidate/local/kvm"; fi
-if $boot_theme; then sudo install -m 0600 /dev/null "$candidate/local/boot-theme"; fi
 flake="path:$candidate#desktop"
 # Pin all transitive inputs locally and never auto-upgrade on activation.
 sudo nix --extra-experimental-features 'nix-command flakes' flake lock "path:$candidate"
@@ -104,6 +107,10 @@ else
     printf '\nActivated. Save work, then reboot and sign in with your existing password.\n'
   fi
   if ! $greeter; then echo 'From a TTY, run start-hyprland after signing in.'; fi
+  if [[ $lock_backend == animated ]]; then
+    echo 'Animated locking is enabled. Save work and test Super+Ctrl+L with your account password before relying on idle/suspend locking.'
+    echo 'Recovery: nixonomicon-lock-mode fallback (also works from a TTY).'
+  fi
   echo 'Future rebuilds: nix-switch'
 fi
 printf 'Edit %s/local/configuration.nix and %s/local/host.nix for future changes.\n' "$candidate" "$candidate"

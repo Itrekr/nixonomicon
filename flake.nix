@@ -40,7 +40,10 @@
         imports = [ nixos-hardware.nixosModules.framework-intel-core-ultra-series3 ./profiles/framework13-pro.nix ];
       };
       nixosModules.kvm = import ./profiles/kvm.nix;
-      nixosModules.bootTheme = import ./boot;
+      nixosModules.bootTheme = { lib, ... }: {
+        imports = [ ./boot ];
+        nixonomicon.bootTheme = lib.mkDefault "on";
+      };
       apps.${system}.default = { type = "app"; program = "${installer}/bin/nixonomicon-install"; };
       packages.${system}.default = installer;
       # Only the private installed checkout contains the host's local files.

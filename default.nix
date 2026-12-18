@@ -9,7 +9,7 @@ let
     exec sudo nixos-rebuild switch --flake path:/etc/nixonomicon#desktop --no-write-lock-file "$@"
   '';
 in {
-  imports = [ ./modules ./modules/smoke.nix ];
+  imports = [ ./modules ./modules/smoke.nix ./boot ];
   options.nixonomicon = {
     user = lib.mkOption { type = lib.types.str; default = ""; description = "Existing local desktop account; no new account or password is created."; };
     loginManager = lib.mkOption { type = lib.types.bool; default = true; description = "Install a password-authenticated greetd login on minimal hosts."; };
