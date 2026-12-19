@@ -15,7 +15,7 @@ A living, esoteric Hyprland desktop for NixOS. The machine is the atmosphere: th
 - **Conjuration:** smoke as windows appear, disappear, move and reshape.
 - **The bezel:** integrated Quickshell launcher, session controls, workspaces, sound and notifications.
 - **The essentials:** Kitty, Zen Browser, Git-aware Zsh, Caps Lock as Escape, and keyboard-driven tiling.
-- **Malleus:** an original Argent Carbon Spicetify theme, with Celtic knot engravings, genuine blackletter and letterpress typography, playback-aware trim and optional strong compositor blur. [Theme documentation and preview](docs/spicetify/README.md).
+- **Malleus:** an original Argent Carbon Spicetify theme, with Celtic knot engravings, genuine blackletter and letterpress typography, engraved cover frames and a fully opaque client. [Theme documentation and preview](docs/spicetify/README.md).
 
 ![Day, twilight and night artwork](docs/media/palettes.png)
 

@@ -24,12 +24,7 @@ let
       [ "${effect}/effect.json" grid blur ]
       (builtins.readFile ./smoke.lua));
   fullLua = makeLua "full" full "320" "true";
-  # VM compatibility intentionally used to disable all compositor blur.
-  # A glass-enabled Malleus needs the native blur pass to remain active across
-  # Conjuration startup and reload. Keep the smaller VM simulation grid.
-  malleusGlass = (config.nixonomicon.spotify.enable or false)
-    && (config.nixonomicon.spotify.blur or false);
-  compatLua = makeLua "compat" compat "224" (if malleusGlass then "true" else "false");
+  compatLua = makeLua "compat" compat "224" "false";
   effects = pkgs.writeShellApplication {
     name = "nixonomicon-effects";
     runtimeInputs = [ config.programs.hyprland.package pkgs.coreutils pkgs.gnugrep pkgs.util-linux pkgs.systemd ];

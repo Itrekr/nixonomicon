@@ -29,10 +29,11 @@ in {
         default = true;
         description = "Install the declarative Malleus-themed Spotify client (unfree).";
       };
+      # Retain this legacy option so existing host configurations still evaluate.
       blur = lib.mkOption {
         type = lib.types.bool;
-        default = true;
-        description = "Enable strong native Hyprland blur and Spotify translucency; false makes Spotify fully opaque. Blur intensity is compositor-wide; fullscreen remains opaque.";
+        default = false;
+        description = "Deprecated compatibility setting; Malleus is always opaque and does not change compositor blur.";
       };
     };
     managedInstall = lib.mkOption { type = lib.types.bool; default = false; description = "The public installer manages /etc/nixonomicon."; };

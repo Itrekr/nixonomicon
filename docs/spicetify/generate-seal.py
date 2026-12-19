@@ -167,7 +167,7 @@ if __name__=="__main__":
         # typefaces and watermark on the Argent Carbon surface colour.
         fonts=target.parent/"fonts"
         plate=Image.new("RGBA",(700,360),(32,34,37,255))
-        plate.alpha_composite(seal,(325,22))
+        plate.alpha_composite(seal.resize((180,160), Image.Resampling.LANCZOS),(495,100))
         draw=ImageDraw.Draw(plate)
         draw.text((24,115),"Nocturnal rites",
                   font=ImageFont.truetype(str(fonts/"UnifrakturMaguntia-Book.ttf"),65),

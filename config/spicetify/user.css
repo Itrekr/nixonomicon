@@ -157,7 +157,7 @@ html, body, #main, .Root { background: var(--nx-ink) !important; color: var(--nx
     radial-gradient(ellipse at 86% 30%, var(--nx-slate), transparent 65%);
   background-repeat: no-repeat, no-repeat, repeat, no-repeat;
   background-position: center, right 18px center, center, center;
-  background-size: cover, min(43%, 360px) auto, auto, cover;
+  background-size: cover, min(21.5%, 180px) auto, auto, cover;
   border-bottom: 1px solid var(--nx-seam);
 }
 .main-entityHeader-image, .main-entityHeader-image img,
@@ -333,37 +333,7 @@ html, body, #main, .Root { background: var(--nx-ink) !important; color: var(--nx
   font-family: var(--nx-serif);
   font-weight: 400;
 }
-.player-controls__buttons {
-  position: relative;
-  isolation: isolate;
-}
-/* An engraved ring follows real playback state, not a simulated visualizer.
-   The decoration never receives input and cannot cover controls. */
-.player-controls__buttons::before {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset: -2px 28%;
-  z-index: -1;
-  border: 1px solid var(--nx-seam);
-  border-radius: 50%;
-  background: repeating-conic-gradient(from 0deg, #ffffff09 0 1deg, transparent 1deg 15deg);
-  opacity: .65;
-}
-html[data-nx-playing="true"] .player-controls__buttons::before {
-  border-color: color-mix(in srgb, var(--nx-ember) 45%, var(--nx-seam));
-  animation: nx-ritual 5s ease-in-out infinite;
-}
-@keyframes nx-ritual {
-  0%, 100% { opacity: .48; }
-  50% { opacity: .95; }
-}
-[data-testid="control-button-playpause"] {
-  outline: 1px solid var(--nx-edge);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 5px var(--nx-ink);
-}
-[data-testid="control-button-playpause"]:hover { outline-color: var(--nx-ember); }
+/* Native playback controls, with no additional rings or animated halo. */
 .playback-bar, .volume-bar { font-family: var(--nx-mono); }
 .x-progressBar-progressBarBg, .progress-bar__bg {
   background-color: var(--nx-seam) !important;
@@ -390,11 +360,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, [role="slider"]:focu
   outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
-  html[data-nx-playing="true"] .player-controls__buttons::before { animation: none; }
   .main-card-card, [data-testid="card-container"] { transition: none; }
 }
 @media (max-width: 720px) {
-  .main-entityHeader-container { background-size: cover, 180px auto, auto, cover; }
+  .main-entityHeader-container { background-size: cover, min(21.5%, 90px) auto, auto, cover; }
   .main-entityHeader-image, .main-nowPlayingView-coverArt { border-image-width: 10px; }
   .Root__now-playing-bar::before { display: none; }
 }

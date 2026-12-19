@@ -15,7 +15,7 @@ in {
       name = "Malleus";
       src = ./config/spicetify;
       injectCss = true;
-      injectThemeJs = true;
+      injectThemeJs = false;
       replaceColors = true;
       homeConfig = false;
       extraPkgs = [ pkgs.dejavu_fonts pkgs.nerd-fonts.jetbrains-mono ];
@@ -38,8 +38,7 @@ in {
       notification-error = palette.error;
       misc = palette.panelBorder;
     };
-    # Preserve the client's normal launch configuration. Hyprland blur is
-    # compositor-side so it also works for an opaque XWayland Spotify client.
+    # Preserve the client's normal launch configuration.
     wayland = null;
   };
 }

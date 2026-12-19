@@ -40,15 +40,18 @@ for name,expected in fonts.items():
 preview=(docs/"preview.html").read_text()
 for url in re.findall(r'(?:url\("|href="|src=")(\.\./[^"]+)"',preview):
     assert (docs/url).resolve().is_file(), url
-# Source-level regression: the lightweight profile may not disable an
-# explicitly enabled glass theme on startup/reload. This does not substitute
-# for a compositor test or a Nix evaluation.
+# Source-level regression: opacity is explicit, compatibility smoke policy is
+# independent, and the theme cannot add the retired playback ornament.
+home=(root/"home.nix").read_text()
 smoke=(root/"modules/smoke.nix").read_text()
-smoke_lua=(root/"modules/smoke.lua").read_text()
-assert '(config.nixonomicon.spotify.enable or false)' in smoke
-assert '&& (config.nixonomicon.spotify.blur or false)' in smoke
-assert 'makeLua "compat" compat "224" (if malleusGlass then "true" else "false")' in smoke
-assert 'blur = { enabled = @conjuration_blur@ }' in smoke_lua
+spice=(root/"spicetify.nix").read_text()
+assert 'opacity = "1.0 override 1.0 override 1.0 override"' in home
+assert 'opaque = true' in home and 'no_blur = true' in home
+assert 'nixonomicon-malleus-glass' not in home
+assert 'makeLua "compat" compat "224" "false"' in smoke
+assert 'injectThemeJs = false' in spice
+assert 'min(21.5%, 180px)' in css and 'min(21.5%, 90px)' in css
+assert 'player-controls__buttons::before' not in css and 'nx-ritual' not in css
 assert 'font-family: var(--nx-serif) !important' in css
 assert 'font-family: var(--nx-blackletter) !important' in css
-print("Malleus: artwork contrast, transparent frame, original fonts, fixture paths and compatibility-policy source checks passed.")
+print("Malleus: artwork, fonts, opaque-window policy, reduced watermark and native controls passed source checks.")

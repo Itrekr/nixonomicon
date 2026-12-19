@@ -28,35 +28,14 @@
       hl.monitor({ output = "", mode = ${builtins.toJSON osConfig.nixonomicon.display.mode}, position = "auto", scale = ${builtins.toJSON osConfig.nixonomicon.display.scale} })
     '' + lib.optionalString osConfig.nixonomicon.display.frameworkPanel ''
       hl.monitor({ output = "eDP-1", mode = "2880x1920@60", position = "auto", scale = 1.5 })
-    '' + lib.optionalString (osConfig.nixonomicon.spotify.enable && osConfig.nixonomicon.spotify.blur) ''
-      -- Hyprland's blur radius/passes are global, not window rule properties.
-      -- Keep the existing renderer and opt into a stronger frosted-glass blur.
-      hl.config({ decoration = { blur = {
-        enabled = true, size = 18, passes = 5, variant = "kawase",
-        ignore_opacity = true, new_optimizations = true,
-        xray = false, noise = 0.012, vibrancy = 0.0, brightness = 0.82
-      } } })
-      hl.window_rule({
-        name = "nixonomicon-malleus-glass",
-        match = { class = "^([Ss]potify|com[.]spotify[.]Client)$" },
-        opacity = "0.90 override 0.90 override 1.0 override",
-        no_blur = false,
-        xray = false,
-      })
-    '' + lib.optionalString (osConfig.nixonomicon.spotify.enable && !osConfig.nixonomicon.spotify.blur) ''
-      -- Solid iron: no bare transparency when blur is opted out.
+    '' + lib.optionalString osConfig.nixonomicon.spotify.enable ''
+      -- Malleus: fully opaque Spotify; preserve all other compositor settings.
       hl.window_rule({
         name = "nixonomicon-malleus-solid",
         match = { class = "^([Ss]potify|com[.]spotify[.]Client)$" },
         opacity = "1.0 override 1.0 override 1.0 override",
         opaque = true,
         no_blur = true,
-      })
-    '' + lib.optionalString osConfig.nixonomicon.spotify.enable ''
-      -- Squared silver window edge, complementary to the in-client engravings.
-      hl.window_rule({
-        name = "nixonomicon-malleus-frame",
-        match = { class = "^([Ss]potify|com[.]spotify[.]Client)$" },
         rounding = 3,
         border_size = 2,
       })
