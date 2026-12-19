@@ -1,6 +1,11 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.nixonomicon;
+  malleusFonts = pkgs.runCommand "nixonomicon-malleus-fonts" {} ''
+    install -d "$out/share/fonts/truetype" "$out/share/licenses/malleus-fonts"
+    install -m 444 ${./config/spicetify/fonts}/*.ttf "$out/share/fonts/truetype/"
+    install -m 444 ${./config/spicetify/fonts}/*-OFL.txt "$out/share/licenses/malleus-fonts/"
+  '';
   display = pkgs.writeShellScriptBin "nixonomicon-display" ''
     export PATH=${config.programs.hyprland.package}/bin:$PATH
     exec ${pkgs.bash}/bin/bash ${./scripts/display.sh} "$@"
@@ -27,7 +32,7 @@ in {
       blur = lib.mkOption {
         type = lib.types.bool;
         default = true;
-        description = "Apply slight Spotify-only Hyprland transparency; fullscreen remains opaque.";
+        description = "Enable strong native Hyprland blur and Spotify translucency; false makes Spotify fully opaque. Blur intensity is compositor-wide; fullscreen remains opaque.";
       };
     };
     managedInstall = lib.mkOption { type = lib.types.bool; default = false; description = "The public installer manages /etc/nixonomicon."; };
@@ -66,7 +71,7 @@ in {
       };
     };
     systemd.services.greetd = lib.mkIf cfg.loginManager { after = [ "home-manager-${cfg.user}.service" ]; };
-    fonts.packages = with pkgs; [ dejavu_fonts noto-fonts nerd-fonts.jetbrains-mono ];
+    fonts.packages = with pkgs; [ dejavu_fonts noto-fonts nerd-fonts.jetbrains-mono ] ++ lib.optional cfg.spotify.enable malleusFonts;
     environment.systemPackages = with pkgs; [ git curl jq mesa-demos display ] ++ lib.optional cfg.managedInstall switch;
     home-manager.useGlobalPkgs = true;
     home-manager.useUserPackages = true;
