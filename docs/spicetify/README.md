@@ -24,7 +24,7 @@ Set `nixonomicon.spotify.enable = false;` in your host configuration to opt out.
 
 Malleus is fully opaque. Its Spotify-only Hyprland rule disables blur and sets active, inactive and fullscreen opacity to 100%; it does not change native blur settings for the rest of the desktop. The previous `nixonomicon.spotify.blur` option is retained solely for old host configurations and has no effect.
 
-The horizontal serpent watermark is capped at 560 px (360 px on compact windows), fits inside the chapter header, and fades behind the title gradient. It is an original engraving, not a crop of the reference. The serpent’s head faces into the open space on the right, and the plate is intentionally quieter than the foreground text. Engraved panels and cover frames remain intact. Playback buttons retain their native layout and keyboard-focus indication without an added decorative halo or background ring.
+The horizontal serpent engraving spans the full width and height of the chapter header, including compact windows. It fits both axes so the entire snake and its tablets stay visible; its proportions adapt to the banner. A low-opacity silver engraving and a top-to-bottom ink wash keep the plate quieter than the white foreground text without hiding the left half. It is an original engraving, not a crop of the reference. Engraved panels and cover frames remain intact. Playback buttons retain their native layout and keyboard-focus indication without an added decorative halo or background ring.
 
 ## Standalone Spicetify
 

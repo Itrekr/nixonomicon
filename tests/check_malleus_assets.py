@@ -25,6 +25,18 @@ for var, name, size in (("serpent","serpent.png",(960,304)),("frame","frame.png"
         # Test the actual watermark over the lightest main panel colour.
         composed=Image.alpha_composite(Image.new("RGBA",size,(32,34,37,255)),image)
         assert max(hi for lo,hi in composed.convert("RGB").getextrema()) <= 94, "serpent too bright for text"
+        # Worst-case ink wash: 24% at the top. Every lower row is darker.
+        composed=Image.alpha_composite(composed,Image.new("RGBA",size,(20,21,23,61)))
+        peak=max(hi for lo,hi in composed.convert("RGB").getextrema())
+        assert peak<=68, f"banner is too bright: {peak}"
+        def luminance(rgb):
+            def linear(c):
+                v=c/255
+                return v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4
+            return sum(w*linear(c) for w,c in zip((.2126,.7152,.0722),rgb))
+        contrast=(luminance((227,229,231))+.05)/(luminance((peak,)*3)+.05)
+        assert contrast>=7, f"foreground contrast too low: {contrast:.2f}"
+        print(f"Serpent plate: conservative white-text contrast {contrast:.2f}:1")
 
 fonts={
     "UnifrakturMaguntia-Book.ttf":"6429ce25445be1568534f5bd7f2b42f42fb6ff17",
@@ -50,10 +62,12 @@ assert 'opaque = true' in home and 'no_blur = true' in home
 assert 'nixonomicon-malleus-glass' not in home
 assert 'makeLua "compat" compat "224" "false"' in smoke
 assert 'injectThemeJs = false' in spice
-assert 'min(70%, 560px)' in css and 'min(76%, 360px)' in css
+assert 'background-size: cover, 100% 100%, auto, cover;' in css
+assert 'min(70%, 560px)' not in css and 'min(76%, 360px)' not in css
 assert 'var(--nx-serpent)' in css and '--nx-seal' not in css
-assert 'transparent 70%' in css
+assert 'color-mix(in srgb, var(--nx-ink) 24%, transparent)' in css
+assert 'color-mix(in srgb, var(--nx-ink) 38%, transparent)' in css
 assert 'player-controls__buttons::before' not in css and 'nx-ritual' not in css
 assert 'font-family: var(--nx-serif) !important' in css
 assert 'font-family: var(--nx-blackletter) !important' in css
-print("Malleus: artwork, fonts, opaque-window policy, faded serpent banner and native controls passed source checks.")
+print("Malleus: artwork, fonts, opaque-window policy, full-banner serpent and native controls passed source checks.")

@@ -274,15 +274,14 @@ if __name__=="__main__":
         # typefaces and watermark on the Argent Carbon surface colour.
         fonts=target.parent/"fonts"
         plate=Image.new("RGBA",(900,330),(32,34,37,255))
-        plate.alpha_composite(serpent.resize((560,177), Image.Resampling.LANCZOS),(320,76))
-        # Same horizontal scrim logic as the theme: title-safe on the left,
-        # visible at the far right.
+        plate.alpha_composite(serpent.resize(plate.size, Image.Resampling.LANCZOS))
+        # Same top-to-bottom ink wash as the shipped CSS. Unlike the old
+        # horizontal fade, it keeps the entire snake visible under the title.
         scrim=Image.new("RGBA",plate.size)
         wash=ImageDraw.Draw(scrim)
-        for x in range(900):
-            u=x/899
-            a=255 if u<=.18 else round(255*max(0,1-(u-.18)/.52))
-            wash.line((x,0,x,329),fill=(20,21,23,a))
+        for y in range(plate.height):
+            a=round(255*(.24+.14*y/(plate.height-1)))
+            wash.line((0,y,plate.width-1,y),fill=(20,21,23,a))
         plate.alpha_composite(scrim)
         draw=ImageDraw.Draw(plate)
         draw.text((34,112),"Nocturnal rites",
