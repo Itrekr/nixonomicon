@@ -8,15 +8,15 @@ root=Path(__file__).resolve().parents[1]
 theme=root/"config/spicetify"
 css=(theme/"user.css").read_text()
 docs=root/"docs/spicetify"
-for var, name, size in (("serpent","serpent.png",(960,304)),("frame","frame.png",(96,96))):
+for var, name, size in (("serpent","serpent.png",(2880,912)),("frame","frame.png",(96,96))):
     match=re.search(r'--nx-'+var+r': url\("data:image/png;base64,([^"]+)"\);',css)
     assert match, var
     data=base64.b64decode(match.group(1),validate=True)
     assert data==(docs/name).read_bytes(), name
     image=Image.open(io.BytesIO(data))
-    assert image.size==size and image.mode=="RGBA"
+    assert image.size==size and image.mode==("P" if var=="serpent" else "RGBA")
     image.verify()
-    image=Image.open(io.BytesIO(data))
+    image=Image.open(io.BytesIO(data)).convert("RGBA")
     assert image.getpixel((0,0))[3]==0
     if var=="frame":
         assert image.getpixel((48,48))[3]==0, "frame blocks interior"
@@ -49,6 +49,7 @@ for name,expected in fonts.items():
     data=(theme/"fonts"/name).read_bytes()
     blob=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
     assert blob==expected, name
+assert Image.open(docs/"watermark-preview.png").size==(1440,480)
 preview=(docs/"preview.html").read_text()
 for url in re.findall(r'(?:url\("|href="|src=")(\.\./[^"]+)"',preview):
     assert (docs/url).resolve().is_file(), url

@@ -1,6 +1,6 @@
 # Malleus — the sound reliquary
 
-An original Nixonomicon theme inspired by blackened silver engraving, alchemical copperplate illustrations, letterpress and monochrome bitmap ornament. It uses the actual Argent Carbon palette shared with Zen; artwork is original procedural geometry, not a copy of the visual references. The winding serpent, elemental and planetary glyphs, celestial trajectories and engraved manuscript border form a single astrological plate.
+An original Nixonomicon theme inspired by blackened silver engraving, alchemical copperplate illustrations, letterpress and monochrome bitmap ornament. It uses the actual Argent Carbon palette shared with Zen; artwork is original procedural geometry, not a copy of the visual references. The winding, crowned bestiary serpent, rounded engraved scales, elemental and planetary glyphs, celestial trajectories and manuscript border form a single astrological plate. The transparent plate is rendered directly at 2880 × 912 pixels (three times the original width and height), using a compact indexed silver-ink palette.
 
 ![Actual bundled typefaces against the faded alchemical serpent banner; contrast swatch, not a Spotify screenshot](watermark-preview.png)
 

@@ -3,7 +3,7 @@
 from __future__ import annotations
 import base64, io, math, random, re, sys
 from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 SILVER = (227, 229, 231, 153)
 BRIGHT = (227, 229, 231, 220)
@@ -13,7 +13,8 @@ EMBER = (255, 116, 23, 192)
 
 def engraving():
     """Original astrological serpent plate, drawn as dry-point silver ink."""
-    W, H, S = 960, 304, 2
+    W, H, S = 960, 304, 6
+    OUTPUT_SCALE = 3  # render true high-resolution geometry, not an upscaled PNG
     im = Image.new("RGBA", (W*S,H*S))
     d = ImageDraw.Draw(im)
     rng = random.Random(1479)
@@ -117,7 +118,7 @@ def engraving():
         if i not in (0,6):
             ellipse(x,43,4*math.sin(i*math.pi/6),4,GHOST,True)
         diamond(x,H-43,3,GHOST)
-    star(104,42,5,FINE)
+    star(212,42,5,FINE)
     star(856,262,5,FINE)
 
     # Continuous, tapering, winding snake; dense engraving marks trace its
@@ -125,7 +126,7 @@ def engraving():
     chart=im
     im=Image.new("RGBA", (W*S,H*S))
     d=ImageDraw.Draw(im)
-    knots=[(107,83),(126,106),(117,180),(132,225),(170,229),
+    knots=[(125,115),(122,145),(117,180),(132,225),(170,229),
            (194,198),(192,115),(215,76),(250,75),(278,108),
            (274,172),(300,217),(335,216),(357,187),(357,126),
            (379,99),(412,108),(432,145),(435,184),(459,204),
@@ -179,51 +180,150 @@ def engraving():
             line([surf(i,side*.91),surf(i+3,v)],FINE,.65)
             if i%8==3:
                 line([surf(i+1,side*.78),surf(i+3,side*.57)],SHADE,.6)
-    for i in range(5,len(samples)-8,5):
-        for v in (-.41,.03,.43):
-            if (i//5)%2: v+=.16
-            line([surf(i,v-.2),surf(i+2,v),surf(i,v+.2)],FINE,.7)
+    # Rounded imbricated scales, staggered like the engraved scales of
+    # medieval bestiary serpents. Interpolate the sampled spine for smooth
+    # arcs even at the 3× output resolution.
+    def surface(pos,v):
+        i=max(0,min(int(pos),len(samples)-2))
+        f=max(0,min(1,pos-i))
+        a,b=surf(i,v),surf(i+1,v)
+        return tuple(x+(y-x)*f for x,y in zip(a,b))
+    for col,v in enumerate((-.57,-.19,.19,.57)):
+        for i in range(5+(col%2)*2,len(samples)-8,5):
+            arc=[surface(i+2.9*math.sin(math.pi*j/10),v-.19+.38*j/10)
+                 for j in range(11)]
+            line(arc,FINE,.68)
+            if col in (0,3) and i%2:
+                side=-1 if col==0 else 1
+                line([surface(i+.6,v+side*.12),surface(i+2.1,v+side*.03)],SHADE,.5)
     for i in range(8,len(samples)-8,9):
         line([surf(i,-.92),surf(i+2,-.68)],LIGHT,.8)
-    # A horned, open-mouthed serpent head, with fine facial incisions.
-    head=[(124,101),(118,86),(117,74),(107,65),(105,53),(95,61),
-          (83,58),(72,62),(61,75),(80,76),(91,82),(75,87),
-          (66,84),(72,95),(94,98),(105,111),(119,114)]
-    polygon(head,BODY,INK)
-    line([(63,75),(85,74),(97,81),(86,86),(73,88)],INK,1.2)
-    polygon([(86,77),(91,78),(89,85)],INK)
-    polygon([(76,91),(80,87),(83,92)],INK)
-    line([(73,84),(56,85),(50,81)],FINE,.9)
-    line([(56,85),(48,89)],FINE,.9)
-    ellipse(96,70,3.8,2.7,INK)
-    ellipse(96,70,1.2,1.8,LIGHT,True)
-    line([(86,64),(96,62),(109,69)],FINE)
-    line([(106,81),(112,91),(110,101)],FINE)
-    for i in range(11):
-        x=93+i*2.15
-        line([(x,96+i*.43),(x+3,91+i*.3)],SHADE,.75)
+    # Crowned serpent of a medieval bestiary: a low brow, long rounded
+    # reptilian muzzle, almond-shaped eye and a split tongue. Curves rather
+    # than polygonal corners give the face the irregularity of an engraving.
+    def cubic(start, controls):
+        pts=[start]
+        a=start
+        for b,c,e in controls:
+            for j in range(1,21):
+                u=j/20; v=1-u
+                pts.append(tuple(v**3*p+3*v*v*u*q+3*v*u*u*r+u**3*s
+                                 for p,q,r,s in zip(a,b,c,e)))
+            a=e
+        return pts
+    def curve(start, controls, fill=INK, width=1):
+        line(cubic(start,controls),fill,width)
+
+    profile=cubic((139,129),[
+        ((143,109),(140,89),(133,75)),
+        ((128,63),(118,55),(106,56)),
+        ((95,55),(92,62),(86,67)),
+        ((77,71),(65,70),(56,74)),
+        ((52,76),(51,78),(56,81)),
+        ((63,84),(82,81),(93,84)),
+        ((84,87),(76,92),(65,90)),
+        ((61,88),(59,92),(64,95)),
+        ((73,100),(85,101),(96,101)),
+        ((105,103),(110,116),(108,129)),
+    ])
+    polygon(profile,BODY)
+    # No closing outline across the throat: it joins the first coil.
+    line(profile,INK,1.35)
+    curve((136,122),[((136,104),(132,89),(124,79)),
+                     ((119,71),(115,69),(111,67))],LIGHT,.87)
+    curve((111,124),[((109,113),(106,103),(98,97))],FINE,.8)
+    # A long muzzle, nostril, arched brow and softly pointed reptilian eye.
+    curve((59,76),[((69,75),(79,74),(87,70))],FINE,.8)
+    ellipse(58.5,77.3,1.7,.85,INK,True)
+    curve((90,68),[((96,65),(102,65),(108,68))],LIGHT,.85)
+    eye=cubic((94,70),[((98,68),(103,68),(106,69)),
+                       ((103,72.7),(99,74),(94,70))])
+    polygon(eye,(121,124,128,165),INK)
+    ellipse(100.2,70.4,.85,1.7,LIGHT,True)
+    for x in range(94,108,2):
+        curve((x,65.8),[((x+1,65),(x+1.6,63),(x+2.1,62))],SHADE,.52)
+    # Dense fine graver strokes in the brow, snout and jaw shadows.
+    for j in range(10):
+        x=60+j*2.7
+        y=78.4-.11*j
+        curve((x,y),[((x+1,y+.6),(x+1.8,y+1),(x+2,y+2.1))],SHADE,.47)
+    for j in range(8):
+        x=66+j*3
+        y=94.4+.22*j
+        curve((x,y),[((x+1.6,y-1),(x+2.1,y-2),(x+2.5,y-3))],SHADE,.55)
+    for j in range(6):
+        x=100+j*1.7
+        curve((x,91+j*.83),[((x+1,89+j*.8),(x+1.8,87+j*.75),(x+2,85+j*.8))],SHADE,.55)
+    curve((109,71),[((111,75),(109,80),(105,83))],FINE,.8)
+    curve((86,76),[((92,75),(97,76),(101,79))],SHADE,.7)
+    curve((73,85),[((79,85),(84,83),(91,84))],LIGHT,.85)
+    curve((65,95),[((74,98),(87,98),(95,94))],FINE,.8)
+    # Tiny fangs inside the mouth, and a narrow, curved forked tongue.
+    polygon([(69,83.5),(71.5,83.3),(70.5,87.0)],LIGHT)
+    polygon([(84,83.5),(86.5,83.4),(85,86.2)],FINE)
+    curve((79,87),[((68,85),(59,86),(48,87))],INK,.85)
+    curve((48,87),[((45.7,85),(43,84),(41,84))],INK,.8)
+    curve((48,87),[((45,89),(42.5,90),(40,90))],INK,.8)
+    # Fine cheek hatching and overlapping neck scales continue the body.
+    for j in range(7):
+        x=79+j*3
+        curve((x,95-j*.12),[((x+1,94),(x+2,93),(x+3,92))],SHADE,.52)
+    for row in range(7):
+        cy=79+row*6
+        for col in range(3):
+            cx=111+col*7+((row%2)*2.5)
+            if cx>132 or (row<2 and col==0): continue
+            if (row==0 and col==2): continue
+            curve((cx-2.8,cy-2.6),[((cx-2.6,cy+.2),(cx,cy+3.1),(cx+2,cy+3.3)),
+                                 ((cx+3.4,cy+1.9),(cx+4,cy-.1),(cx+3.8,cy-2.7))],FINE,.7)
+    for j in range(9):
+        x=112+j*2.7
+        curve((x,126),[((x-1,123),(x-.5,120),(x+1,117))],SHADE,.65)
+    # A low manuscript-style coronet: three fleurons over a curved,
+    # gemmed band. Shorter and more ornamental than a cartoon crown.
+    crown=[(95,55),(93,44),(96,46),(99,46),(100,41),(102,39),
+           (104,42),(105,47),(108,47),(110,42),(113,38),
+           (115,42),(116,47),(120,48),(122,43),(124,41),
+           (126,44),(127,49),(132,47),(130,59)]
+    band=cubic((130,59),[((120,62),(104,59),(95,55))])
+    polygon(crown+band[1:],BODY,INK)
+    curve((95,50),[((104,54),(118,56),(130,54))],LIGHT,.95)
+    curve((96,53),[((106,57),(119,59),(130,57))],FINE,.8)
+    for x,y in ((101,52),(112,54),(123,54)):
+        diamond(x,y,1.8,LIGHT)
+    for x,y in ((102,39),(113,38),(124,41)):
+        ellipse(x,y,1.25,1.25,INK,True)
+    for x in range(98,130,2):
+        curve((x,55),[((x,54),(x+1,53),(x+1,52))],SHADE,.46)
+    for x,y in ((102,43),(113,42),(124,45)):
+        curve((x,y),[((x-1,y+1),(x-1,y+3),(x,y+4))],FINE,.59)
+        curve((x,y+4),[((x+1,y+3),(x+1,y+1),(x,y))],FINE,.59)
 
     # Leave a clear gutter between the head and the elemental tablet.
-    snake=im.crop((46*S,0,880*S,H*S)).resize((800*S,H*S), Image.Resampling.LANCZOS)
+    snake=im.crop((37*S,0,880*S,H*S)).resize((800*S,H*S), Image.Resampling.LANCZOS)
     chart.alpha_composite(snake,(80*S,0))
     im=chart
 
     # Dust and interrupted ink; do not make a solid, bright block.
-    for _ in range(24000):
+    for _ in range(120000):
         x=rng.randrange(W*S); y=rng.randrange(H*S)
         r,g,b,a=im.getpixel((x,y))
         if a and r>100 and rng.random()<.63:
             im.putpixel((x,y),(r,g,b,int(a*.24)))
-    im=im.resize((W,H),Image.Resampling.LANCZOS)
+    im=im.resize((W*OUTPUT_SCALE,H*OUTPUT_SCALE),Image.Resampling.LANCZOS)
     # Cap watermark luminance before the CSS scrim. No bright/text-like marks.
     # Monochrome dry-point plate: one silver ink and quantised coverage.
     # Dark etching becomes negative space and the embedded PNG stays compact.
-    mask=Image.new("L",im.size)
-    pixels=im.get_flattened_data() if hasattr(im,"get_flattened_data") else im.getdata()
-    mask.putdata([min(64,2*round(a*max(0,(max(r,g,b)-27)/204)*.34/2))
-                  for r,g,b,a in pixels])
-    plate=Image.new("RGBA",im.size,(205,208,211,0))
-    plate.putalpha(mask)
+    r,g,b,alpha=im.split()
+    intensity=ImageChops.lighter(ImageChops.lighter(r,g),b)
+    intensity=intensity.point(lambda v: round(255*min(1,max(0,(v-27)/204))))
+    mask=ImageChops.multiply(intensity,alpha)
+    # Palette optimisation: 33 levels of the same low-opacity silver ink.
+    # Keeps the 2880×912 lossless embedded image compact.
+    mask=mask.point(lambda v: min(32,round(v*.34/2)))
+    plate=Image.frombytes("P",im.size,mask.tobytes())
+    plate.putpalette([205,208,211]*256)
+    plate.info["transparency"]=bytes([min(64,i*2) for i in range(256)])
     return plate.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
 
 
@@ -273,8 +373,8 @@ if __name__=="__main__":
         # A contrast swatch, not a Spotify screenshot. Uses the exact shipped
         # typefaces and watermark on the Argent Carbon surface colour.
         fonts=target.parent/"fonts"
-        plate=Image.new("RGBA",(900,330),(32,34,37,255))
-        plate.alpha_composite(serpent.resize(plate.size, Image.Resampling.LANCZOS))
+        plate=Image.new("RGBA",(1440,480),(32,34,37,255))
+        plate.alpha_composite(serpent.convert("RGBA").resize(plate.size, Image.Resampling.LANCZOS))
         # Same top-to-bottom ink wash as the shipped CSS. Unlike the old
         # horizontal fade, it keeps the entire snake visible under the title.
         scrim=Image.new("RGBA",plate.size)
@@ -284,12 +384,12 @@ if __name__=="__main__":
             wash.line((0,y,plate.width-1,y),fill=(20,21,23,a))
         plate.alpha_composite(scrim)
         draw=ImageDraw.Draw(plate)
-        draw.text((34,112),"Nocturnal rites",
-                  font=ImageFont.truetype(str(fonts/"UnifrakturMaguntia-Book.ttf"),65),
+        draw.text((54,165),"Nocturnal rites",
+                  font=ImageFont.truetype(str(fonts/"UnifrakturMaguntia-Book.ttf"),104),
                   fill="#e3e5e7")
-        draw.text((38,192),"By the blackened silver archive",
-                  font=ImageFont.truetype(str(fonts/"IMFeENrm28P.ttf"),27),
+        draw.text((60,282),"By the blackened silver archive",
+                  font=ImageFont.truetype(str(fonts/"IMFeENrm28P.ttf"),43),
                   fill="#e3e5e7")
-        plate.save(Path(__file__).with_name("watermark-preview.png"), optimize=True)
+        plate.convert("RGB").save(Path(__file__).with_name("watermark-preview.png"), optimize=True)
     else:
         print(data_uri(serpent))
