@@ -18,6 +18,18 @@ in {
     display.scale = lib.mkOption { type = lib.types.either lib.types.str lib.types.number; default = "auto"; };
     display.frameworkPanel = lib.mkOption { type = lib.types.bool; default = false; };
     vmGuest = lib.mkOption { type = lib.types.bool; default = false; };
+    spotify = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Install the declarative Malleus-themed Spotify client (unfree).";
+      };
+      blur = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Apply slight Spotify-only Hyprland transparency; fullscreen remains opaque.";
+      };
+    };
     managedInstall = lib.mkOption { type = lib.types.bool; default = false; description = "The public installer manages /etc/nixonomicon."; };
   };
   config = lib.mkIf cfg.enable {

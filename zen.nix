@@ -1,6 +1,13 @@
 # Requires zen-browser.homeModules.beta (imported by flake.nix).
 { ... }:
-{
+let
+  palette = import ./config/argent-palette.nix;
+  names = builtins.attrNames palette;
+  themeCss = file: builtins.replaceStrings
+    (map (name: "@argent-${name}@") names)
+    (map (name: palette.${name}) names)
+    (builtins.readFile file);
+in {
   # The Zen module supplies the desktop ID and URL/HTML MIME defaults.
   xdg.mimeApps.enable = true;
   home.sessionVariables.BROWSER = "zen-beta";
@@ -22,8 +29,8 @@
         "zen.view.compact.show-sidebar-and-toolbar-on-hover" = true;
         "zen.tabs.vertical.right-side" = false;
       };
-      userChrome = builtins.readFile ./config/zen/userChrome.css;
-      userContent = builtins.readFile ./config/zen/userContent.css;
+      userChrome = themeCss ./config/zen/userChrome.css;
+      userContent = themeCss ./config/zen/userContent.css;
     };
   };
 }

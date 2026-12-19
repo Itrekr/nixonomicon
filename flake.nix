@@ -16,10 +16,14 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.home-manager.follows = "home-manager";
     };
+    spicetify-nix = {
+      url = "github:Gerg-L/spicetify-nix/ae2bd073ff77af37f751f4e291d4af0efc7d6939";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     hyprimateSrc = { url = "github:JustinBacher/hyprimate/fd07b6e2d9e66a2d4aff7caec4fee1e2984114c9"; flake = false; };
     conjurationSrc = { url = "github:JustinBacher/hyprimate/fd07b6e2d9e66a2d4aff7caec4fee1e2984114c9"; flake = false; };
   };
-  outputs = { self, nixpkgs, home-manager, nixos-hardware, zen-browser, hyprimateSrc, conjurationSrc, ... }:
+  outputs = { self, nixpkgs, home-manager, nixos-hardware, zen-browser, spicetify-nix, hyprimateSrc, conjurationSrc, ... }:
     let
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
@@ -33,7 +37,7 @@
         config = lib.mkIf config.nixonomicon.enable {
           _module.args.nixonomiconHyprimateSrc = hyprimateSrc;
           _module.args.nixonomiconConjurationSrc = conjurationSrc;
-          home-manager.users.${config.nixonomicon.user}.imports = [ zen-browser.homeModules.beta ./zen.nix ];
+          home-manager.users.${config.nixonomicon.user}.imports = [ zen-browser.homeModules.beta ./zen.nix spicetify-nix.homeManagerModules.spicetify ./spicetify.nix ];
         };
       };
       nixosModules.framework13Pro = { ... }: {
