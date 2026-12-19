@@ -3,7 +3,7 @@
 from __future__ import annotations
 import base64, io, math, random, re, sys
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 SILVER = (227, 229, 231, 153)
 BRIGHT = (227, 229, 231, 220)
@@ -113,6 +113,11 @@ def engraving():
         r,g,b,a=im.getpixel((x,y))
         if a and (r>100) and rng.random()<.58:
             im.putpixel((x,y),(r,g,b,int(a*.33)))
+    # This is explicitly a watermark, not a foreground illustration. Keep
+    # every line under a quarter of its original opacity; the bright frame is
+    # generated independently and is not affected.
+    alpha=im.getchannel("A")
+    im.putalpha(alpha.point(lambda a: round(a*.25)))
     return im
 
 def frame():
@@ -157,5 +162,19 @@ if __name__=="__main__":
         # Exact artwork sources for documentation and inspection.
         seal.save(Path(__file__).with_name("sigil.png"), optimize=True)
         border.save(Path(__file__).with_name("frame.png"), optimize=True)
+
+        # A contrast swatch, not a Spotify screenshot. Uses the exact shipped
+        # typefaces and watermark on the Argent Carbon surface colour.
+        fonts=target.parent/"fonts"
+        plate=Image.new("RGBA",(700,360),(32,34,37,255))
+        plate.alpha_composite(seal,(325,22))
+        draw=ImageDraw.Draw(plate)
+        draw.text((24,115),"Nocturnal rites",
+                  font=ImageFont.truetype(str(fonts/"UnifrakturMaguntia-Book.ttf"),65),
+                  fill="#e3e5e7")
+        draw.text((28,198),"By the blackened silver archive",
+                  font=ImageFont.truetype(str(fonts/"IMFeENrm28P.ttf"),27),
+                  fill="#e3e5e7")
+        plate.save(Path(__file__).with_name("watermark-preview.png"), optimize=True)
     else:
         print(data_uri(seal))

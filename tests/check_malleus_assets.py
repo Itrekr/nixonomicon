@@ -20,6 +20,12 @@ for var, name, size in (("seal","sigil.png",(360,320)),("frame","frame.png",(96,
     assert image.getpixel((0,0))[3]==0
     if var=="frame":
         assert image.getpixel((48,48))[3]==0, "frame blocks interior"
+    else:
+        assert image.getchannel("A").getextrema()[1] <= 64, "sigil is too opaque"
+        # Test the actual watermark over the lightest main panel colour.
+        composed=Image.alpha_composite(Image.new("RGBA",size,(32,34,37,255)),image)
+        assert max(hi for lo,hi in composed.convert("RGB").getextrema()) <= 94, "sigil too bright for text"
+
 fonts={
     "UnifrakturMaguntia-Book.ttf":"6429ce25445be1568534f5bd7f2b42f42fb6ff17",
     "IMFeENrm28P.ttf":"275d754ed6be5d26e37c6ccdb4934a0930dcbe3f",
@@ -34,4 +40,15 @@ for name,expected in fonts.items():
 preview=(docs/"preview.html").read_text()
 for url in re.findall(r'(?:url\("|href="|src=")(\.\./[^"]+)"',preview):
     assert (docs/url).resolve().is_file(), url
-print("Malleus assets: embedded PNGs, transparent frame interior, verified original fonts/licenses and fixture paths passed.")
+# Source-level regression: the lightweight profile may not disable an
+# explicitly enabled glass theme on startup/reload. This does not substitute
+# for a compositor test or a Nix evaluation.
+smoke=(root/"modules/smoke.nix").read_text()
+smoke_lua=(root/"modules/smoke.lua").read_text()
+assert '(config.nixonomicon.spotify.enable or false)' in smoke
+assert '&& (config.nixonomicon.spotify.blur or false)' in smoke
+assert 'makeLua "compat" compat "224" (if malleusGlass then "true" else "false")' in smoke
+assert 'blur = { enabled = @conjuration_blur@ }' in smoke_lua
+assert 'font-family: var(--nx-serif) !important' in css
+assert 'font-family: var(--nx-blackletter) !important' in css
+print("Malleus: artwork contrast, transparent frame, original fonts, fixture paths and compatibility-policy source checks passed.")
