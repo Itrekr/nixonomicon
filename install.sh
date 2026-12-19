@@ -12,8 +12,8 @@ Options:
   --resolution WxH[@Hz]  Explicit guest mode; default is preferred
   --no-smoke             Recovery installation without the experimental effect
   --fallback-lock        Start with the static Hyprlock recovery backend
-  --boot-theme           Require themed Plymouth (requires an existing systemd initrd)
-  --no-boot-theme        Leave boot presentation unchanged (default: auto if compatible)
+  --boot-theme           Require themed Plymouth (requires an enabled initrd)
+  --no-boot-theme        Leave boot presentation unchanged (default: auto if initrd enabled)
   --autologin            Log in once at boot; only for manually unlocked LUKS root
   --tty                  Do not enable greetd; log in on a TTY and start-hyprland
 HELP

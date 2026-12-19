@@ -26,7 +26,7 @@ A living, esoteric Hyprland desktop for NixOS. The machine is the atmosphere: th
   <img src="docs/media/boot-demo.gif" alt="Illustrative LUKS theme with animated ocean, opening seal and runic progress" width="720">
 </p>
 
-Rendered from the actual Plymouth sprite assets; this is an artwork preview, not a recording of an encrypted boot. The boot theme is automatically enabled on a compatible existing systemd initrd.
+Rendered from the actual Plymouth sprite assets; this is an artwork preview, not a recording of an encrypted boot. The boot theme is automatically enabled when the initrd is enabled.
 
 </details>
 
@@ -57,7 +57,7 @@ nix --extra-experimental-features 'nix-command flakes' run --no-write-lock-file 
 nix --extra-experimental-features 'nix-command flakes' run --no-write-lock-file github:Itrekr/nixonomicon -- install --build-only
 ```
 
-`--resolution WIDTHxHEIGHT[@HZ]` pins a VM display mode; use a mode advertised by the guest. `--no-smoke` omits the experimental Hyprimate plugin, `--tty` omits greetd, `--fallback-lock` selects static Hyprlock, and `--no-boot-theme` leaves boot presentation unchanged. Plymouth artwork is automatically enabled when an existing systemd initrd supports it; `--boot-theme` explicitly requires that compatibility. Explicit host Plymouth settings are respected. The Framework and VM profiles are mutually exclusive. See [`docs/KVM.md`](docs/KVM.md).
+`--resolution WIDTHxHEIGHT[@HZ]` pins a VM display mode; use a mode advertised by the guest. `--no-smoke` omits the experimental Hyprimate plugin, `--tty` omits greetd, `--fallback-lock` selects static Hyprlock, and `--no-boot-theme` leaves boot presentation unchanged. Plymouth artwork is automatically enabled when the initrd is enabled; `--boot-theme` explicitly requires an enabled initrd. The pinned NixOS release uses systemd initrd exclusively. Explicit host Plymouth settings are respected. The Framework and VM profiles are mutually exclusive. See [`docs/KVM.md`](docs/KVM.md).
 
 The installer checks for a standard minimal configuration and rejects common nonstandard imports, existing desktop/login configurations and credential-bearing settings. This is a conservative preflight, not a full Nix parser or secret scanner. If your configuration is not standard, import `nixonomicon.nixosModules.default` into your own flake instead, set `nixonomicon.enable = true;` and `nixonomicon.user = "your-existing-user";`, and review `loginManager` and hardware options. The module includes Home Manager; resolve any existing duplicate/conflicting declarations manually. Keep private config out of the public checkout.
 
