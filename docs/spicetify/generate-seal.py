@@ -126,7 +126,7 @@ def engraving():
     chart=im
     im=Image.new("RGBA", (W*S,H*S))
     d=ImageDraw.Draw(im)
-    knots=[(125,115),(122,145),(117,180),(132,225),(170,229),
+    knots=[(128,113),(122,145),(117,180),(132,225),(170,229),
            (194,198),(192,115),(215,76),(250,75),(278,108),
            (274,172),(300,217),(335,216),(357,187),(357,126),
            (379,99),(412,108),(432,145),(435,184),(459,204),
@@ -164,22 +164,35 @@ def engraving():
         n=(-dy/mag,dx/mag); t=(dx/mag,dy/mag)
         u=i/(len(samples)-1)
         w=(16.5+1.4*math.cos(u*math.tau))*min(1,max(.055,(1-u)/.16)**.8)
+        w*=.82+.18*min(1,u/.025)  # slender neck, then the original coils
         return p,n,t,w
     def surf(i,v,dx=0):
         p,n,t,w=section(max(0,min(i,len(samples)-1)))
         return (p[0]+n[0]*w*v+t[0]*dx,p[1]+n[1]*w*v+t[1]*dx)
     outer=[surf(i,1) for i in range(len(samples))]
     inner=[surf(i,-1) for i in range(len(samples))]
-    polygon(outer+inner[::-1],BODY,INK)
+    polygon(outer+inner[::-1],BODY)
+    # Fade the plate's drawn linework in through the neckline, rather than
+    # tracing a hard rectangular edge beneath the realistic head.
+    def neck_ink(color,i):
+        t=min(1,max(0,(i-1)/22))
+        return (*color[:3],round(color[3]*t*t*(3-2*t)))
+    def neck_path(points,color,width):
+        for i in range(1,24):
+            line(points[i-1:i+1],neck_ink(color,i),width)
+        line(points[23:],color,width)
+    neck_path(outer,INK,1.3)
+    neck_path(inner,INK,1.3)
+    line([outer[-1],inner[-1]],INK,1)
     # Deeply etched sides, longitudinal contours and alternating scale rows.
     for v in (-.87,-.73,.73,.87):
-        line([surf(i,v) for i in range(len(samples))],SHADE,.63)
+        neck_path([surf(i,v) for i in range(len(samples))],SHADE,.63)
     for i in range(3,len(samples)-5,4):
         for side in (-1,1):
             v=side*(.4+rng.random()*.25)
-            line([surf(i,side*.91),surf(i+3,v)],FINE,.65)
+            line([surf(i,side*.91),surf(i+3,v)],neck_ink(FINE,i),.65)
             if i%8==3:
-                line([surf(i+1,side*.78),surf(i+3,side*.57)],SHADE,.6)
+                line([surf(i+1,side*.78),surf(i+3,side*.57)],neck_ink(SHADE,i),.6)
     # Rounded imbricated scales, staggered like the engraved scales of
     # medieval bestiary serpents. Interpolate the sampled spine for smooth
     # arcs even at the 3× output resolution.
@@ -192,112 +205,30 @@ def engraving():
         for i in range(5+(col%2)*2,len(samples)-8,5):
             arc=[surface(i+2.9*math.sin(math.pi*j/10),v-.19+.38*j/10)
                  for j in range(11)]
-            line(arc,FINE,.68)
+            line(arc,neck_ink(FINE,i),.68)
             if col in (0,3) and i%2:
                 side=-1 if col==0 else 1
-                line([surface(i+.6,v+side*.12),surface(i+2.1,v+side*.03)],SHADE,.5)
+                line([surface(i+.6,v+side*.12),surface(i+2.1,v+side*.03)],neck_ink(SHADE,i),.5)
     for i in range(8,len(samples)-8,9):
-        line([surf(i,-.92),surf(i+2,-.68)],LIGHT,.8)
-    # Crowned serpent of a medieval bestiary: a low brow, long rounded
-    # reptilian muzzle, almond-shaped eye and a split tongue. Curves rather
-    # than polygonal corners give the face the irregularity of an engraving.
-    def cubic(start, controls):
-        pts=[start]
-        a=start
-        for b,c,e in controls:
-            for j in range(1,21):
-                u=j/20; v=1-u
-                pts.append(tuple(v**3*p+3*v*v*u*q+3*v*u*u*r+u**3*s
-                                 for p,q,r,s in zip(a,b,c,e)))
-            a=e
-        return pts
-    def curve(start, controls, fill=INK, width=1):
-        line(cubic(start,controls),fill,width)
-
-    profile=cubic((139,129),[
-        ((143,109),(140,89),(133,75)),
-        ((128,63),(118,55),(106,56)),
-        ((95,55),(92,62),(86,67)),
-        ((77,71),(65,70),(56,74)),
-        ((52,76),(51,78),(56,81)),
-        ((63,84),(82,81),(93,84)),
-        ((84,87),(76,92),(65,90)),
-        ((61,88),(59,92),(64,95)),
-        ((73,100),(85,101),(96,101)),
-        ((105,103),(110,116),(108,129)),
-    ])
-    polygon(profile,BODY)
-    # No closing outline across the throat: it joins the first coil.
-    line(profile,INK,1.35)
-    curve((136,122),[((136,104),(132,89),(124,79)),
-                     ((119,71),(115,69),(111,67))],LIGHT,.87)
-    curve((111,124),[((109,113),(106,103),(98,97))],FINE,.8)
-    # A long muzzle, nostril, arched brow and softly pointed reptilian eye.
-    curve((59,76),[((69,75),(79,74),(87,70))],FINE,.8)
-    ellipse(58.5,77.3,1.7,.85,INK,True)
-    curve((90,68),[((96,65),(102,65),(108,68))],LIGHT,.85)
-    eye=cubic((94,70),[((98,68),(103,68),(106,69)),
-                       ((103,72.7),(99,74),(94,70))])
-    polygon(eye,(121,124,128,165),INK)
-    ellipse(100.2,70.4,.85,1.7,LIGHT,True)
-    for x in range(94,108,2):
-        curve((x,65.8),[((x+1,65),(x+1.6,63),(x+2.1,62))],SHADE,.52)
-    # Dense fine graver strokes in the brow, snout and jaw shadows.
-    for j in range(10):
-        x=60+j*2.7
-        y=78.4-.11*j
-        curve((x,y),[((x+1,y+.6),(x+1.8,y+1),(x+2,y+2.1))],SHADE,.47)
-    for j in range(8):
-        x=66+j*3
-        y=94.4+.22*j
-        curve((x,y),[((x+1.6,y-1),(x+2.1,y-2),(x+2.5,y-3))],SHADE,.55)
-    for j in range(6):
-        x=100+j*1.7
-        curve((x,91+j*.83),[((x+1,89+j*.8),(x+1.8,87+j*.75),(x+2,85+j*.8))],SHADE,.55)
-    curve((109,71),[((111,75),(109,80),(105,83))],FINE,.8)
-    curve((86,76),[((92,75),(97,76),(101,79))],SHADE,.7)
-    curve((73,85),[((79,85),(84,83),(91,84))],LIGHT,.85)
-    curve((65,95),[((74,98),(87,98),(95,94))],FINE,.8)
-    # Tiny fangs inside the mouth, and a narrow, curved forked tongue.
-    polygon([(69,83.5),(71.5,83.3),(70.5,87.0)],LIGHT)
-    polygon([(84,83.5),(86.5,83.4),(85,86.2)],FINE)
-    curve((79,87),[((68,85),(59,86),(48,87))],INK,.85)
-    curve((48,87),[((45.7,85),(43,84),(41,84))],INK,.8)
-    curve((48,87),[((45,89),(42.5,90),(40,90))],INK,.8)
-    # Fine cheek hatching and overlapping neck scales continue the body.
-    for j in range(7):
-        x=79+j*3
-        curve((x,95-j*.12),[((x+1,94),(x+2,93),(x+3,92))],SHADE,.52)
-    for row in range(7):
-        cy=79+row*6
-        for col in range(3):
-            cx=111+col*7+((row%2)*2.5)
-            if cx>132 or (row<2 and col==0): continue
-            if (row==0 and col==2): continue
-            curve((cx-2.8,cy-2.6),[((cx-2.6,cy+.2),(cx,cy+3.1),(cx+2,cy+3.3)),
-                                 ((cx+3.4,cy+1.9),(cx+4,cy-.1),(cx+3.8,cy-2.7))],FINE,.7)
-    for j in range(9):
-        x=112+j*2.7
-        curve((x,126),[((x-1,123),(x-.5,120),(x+1,117))],SHADE,.65)
-    # A low manuscript-style coronet: three fleurons over a curved,
-    # gemmed band. Shorter and more ornamental than a cartoon crown.
-    crown=[(95,55),(93,44),(96,46),(99,46),(100,41),(102,39),
-           (104,42),(105,47),(108,47),(110,42),(113,38),
-           (115,42),(116,47),(120,48),(122,43),(124,41),
-           (126,44),(127,49),(132,47),(130,59)]
-    band=cubic((130,59),[((120,62),(104,59),(95,55))])
-    polygon(crown+band[1:],BODY,INK)
-    curve((95,50),[((104,54),(118,56),(130,54))],LIGHT,.95)
-    curve((96,53),[((106,57),(119,59),(130,57))],FINE,.8)
-    for x,y in ((101,52),(112,54),(123,54)):
-        diamond(x,y,1.8,LIGHT)
-    for x,y in ((102,39),(113,38),(124,41)):
-        ellipse(x,y,1.25,1.25,INK,True)
-    for x in range(98,130,2):
-        curve((x,55),[((x,54),(x+1,53),(x+1,52))],SHADE,.46)
-    for x,y in ((102,43),(113,42),(124,45)):
-        curve((x,y),[((x-1,y+1),(x-1,y+3),(x,y+4))],FINE,.59)
-        curve((x,y+4),[((x+1,y+3),(x+1,y+1),(x,y))],FINE,.59)
+        line([surf(i,-.92),surf(i+2,-.68)],neck_ink(LIGHT,i),.8)
+    # Natural-history viper engraving. The source is an original generated
+    # illustration of a closed-mouth snake head; no crown, fangs, or horns.
+    # It faces right in the PNG. The rest of the plate is drawn in reverse
+    # before the final flip, so the neck meets the first segment on the left.
+    head=Image.open(Path(__file__).with_name("viper-head.png")).convert("RGBA")
+    head=head.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+    head=head.resize((104*S,79*S),Image.Resampling.LANCZOS)
+    # Match the ink density to the hand-drawn coils; feather only the neck
+    # over the first segment. No straight cutoff or visible join.
+    alpha=head.getchannel("A")
+    feather=Image.new("L",head.size)
+    fd=ImageDraw.Draw(feather)
+    for y in range(head.height):
+        u=y/(head.height-1)
+        strength=.87*min(1,max(0,(1-u)/.20))
+        fd.line((0,y,head.width-1,y),fill=round(255*strength))
+    head.putalpha(ImageChops.multiply(alpha,feather))
+    im.alpha_composite(head,(39*S,49*S))
 
     # Leave a clear gutter between the head and the elemental tablet.
     snake=im.crop((37*S,0,880*S,H*S)).resize((800*S,H*S), Image.Resampling.LANCZOS)

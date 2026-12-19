@@ -1,6 +1,6 @@
 # Malleus — the sound reliquary
 
-An original Nixonomicon theme inspired by blackened silver engraving, alchemical copperplate illustrations, letterpress and monochrome bitmap ornament. It uses the actual Argent Carbon palette shared with Zen; artwork is original procedural geometry, not a copy of the visual references. The winding, crowned bestiary serpent, rounded engraved scales, elemental and planetary glyphs, celestial trajectories and manuscript border form a single astrological plate. The transparent plate is rendered directly at 2880 × 912 pixels (three times the original width and height), using a compact indexed silver-ink palette.
+An original Nixonomicon theme inspired by blackened silver engraving, alchemical copperplate illustrations, letterpress and monochrome bitmap ornament. It uses the actual Argent Carbon palette shared with Zen; artwork combines original procedural geometry with a generated natural-history illustration, not a copy of the visual references. The winding serpent with a naturalistic viper head, rounded engraved scales, elemental and planetary glyphs, celestial trajectories and manuscript border forms a single astrological plate. The head is an original generated natural-history engraving, blended into the procedural coils using the bundled [head source](viper-head.png). The transparent plate is rendered directly at 2880 × 912 pixels (three times the original width and height), using a compact indexed silver-ink palette.
 
 ![Actual bundled typefaces against the faded alchemical serpent banner; contrast swatch, not a Spotify screenshot](watermark-preview.png)
 
@@ -33,6 +33,6 @@ On a non-declarative Spicetify installation, install the bundled TTF files into 
 ## Validation
 
 - Run `python3 tests/check_malleus_assets.py` (Pillow required) to verify the embedded artwork, transparent frame interior, exact original font/license blobs and preview paths.
-- The CSS embeds original deterministic PNG serpent plate and frame engravings; regenerate them with `python3 docs/spicetify/generate-seal.py config/spicetify/user.css` (Pillow required).
+- The CSS embeds original reproducible PNG serpent plate and frame engravings; regenerate them with `python3 docs/spicetify/generate-seal.py config/spicetify/user.css` (Pillow required).
 - The first theme revisions have been run by the user. The revised solid-window and serpent banner must be confirmed on the native client. The visual fixture is not a native screenshot. Spotify updates can change CSS selectors; retain native layout/controls and check the theme after dependency upgrades.
 - Upstream [Spicetify-Nix module](https://gerg-l.github.io/spicetify-nix/usage.html), [Hyprland Lua rules](https://wiki.hypr.land/0.57.0/configuring/core/rules/window-rules/).

@@ -50,6 +50,9 @@ for name,expected in fonts.items():
     blob=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
     assert blob==expected, name
 assert Image.open(docs/"watermark-preview.png").size==(1440,480)
+head=Image.open(docs/"viper-head.png").convert("RGBA")
+assert head.size==(624,474)
+assert head.getchannel("A").getextrema()[0]==0 and head.getchannel("A").getextrema()[1]>=240
 preview=(docs/"preview.html").read_text()
 for url in re.findall(r'(?:url\("|href="|src=")(\.\./[^"]+)"',preview):
     assert (docs/url).resolve().is_file(), url
