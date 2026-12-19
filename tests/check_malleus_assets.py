@@ -8,7 +8,7 @@ root=Path(__file__).resolve().parents[1]
 theme=root/"config/spicetify"
 css=(theme/"user.css").read_text()
 docs=root/"docs/spicetify"
-for var, name, size in (("seal","sigil.png",(360,320)),("frame","frame.png",(96,96))):
+for var, name, size in (("serpent","serpent.png",(960,304)),("frame","frame.png",(96,96))):
     match=re.search(r'--nx-'+var+r': url\("data:image/png;base64,([^"]+)"\);',css)
     assert match, var
     data=base64.b64decode(match.group(1),validate=True)
@@ -21,10 +21,10 @@ for var, name, size in (("seal","sigil.png",(360,320)),("frame","frame.png",(96,
     if var=="frame":
         assert image.getpixel((48,48))[3]==0, "frame blocks interior"
     else:
-        assert image.getchannel("A").getextrema()[1] <= 64, "sigil is too opaque"
+        assert image.getchannel("A").getextrema()[1] <= 64, "serpent is too opaque"
         # Test the actual watermark over the lightest main panel colour.
         composed=Image.alpha_composite(Image.new("RGBA",size,(32,34,37,255)),image)
-        assert max(hi for lo,hi in composed.convert("RGB").getextrema()) <= 94, "sigil too bright for text"
+        assert max(hi for lo,hi in composed.convert("RGB").getextrema()) <= 94, "serpent too bright for text"
 
 fonts={
     "UnifrakturMaguntia-Book.ttf":"6429ce25445be1568534f5bd7f2b42f42fb6ff17",
@@ -50,8 +50,10 @@ assert 'opaque = true' in home and 'no_blur = true' in home
 assert 'nixonomicon-malleus-glass' not in home
 assert 'makeLua "compat" compat "224" "false"' in smoke
 assert 'injectThemeJs = false' in spice
-assert 'min(21.5%, 180px)' in css and 'min(21.5%, 90px)' in css
+assert 'min(70%, 560px)' in css and 'min(76%, 360px)' in css
+assert 'var(--nx-serpent)' in css and '--nx-seal' not in css
+assert 'transparent 70%' in css
 assert 'player-controls__buttons::before' not in css and 'nx-ritual' not in css
 assert 'font-family: var(--nx-serif) !important' in css
 assert 'font-family: var(--nx-blackletter) !important' in css
-print("Malleus: artwork, fonts, opaque-window policy, reduced watermark and native controls passed source checks.")
+print("Malleus: artwork, fonts, opaque-window policy, faded serpent banner and native controls passed source checks.")

@@ -1,10 +1,10 @@
 # Malleus — the sound reliquary
 
-An original Nixonomicon theme inspired by blackened silver engraving, Celtic interlacing, letterpress and monochrome bitmap ornament. It uses the actual Argent Carbon palette shared with Zen; artwork is original procedural geometry, not a copy of the visual references. The sigil is deliberately not an eye.
+An original Nixonomicon theme inspired by blackened silver engraving, alchemical copperplate illustrations, letterpress and monochrome bitmap ornament. It uses the actual Argent Carbon palette shared with Zen; artwork is original procedural geometry, not a copy of the visual references. The winding serpent, elemental and planetary glyphs, celestial trajectories and engraved manuscript border form a single astrological plate.
 
-![Actual bundled typefaces against the subdued knot watermark; contrast swatch, not a Spotify screenshot](watermark-preview.png)
+![Actual bundled typefaces against the faded alchemical serpent banner; contrast swatch, not a Spotify screenshot](watermark-preview.png)
 
-[Transparent knot asset](sigil.png)
+[Transparent serpent engraving](serpent.png)
 
 ![Nine-slice wrought-silver image frame](frame.png)
 
@@ -24,7 +24,7 @@ Set `nixonomicon.spotify.enable = false;` in your host configuration to opt out.
 
 Malleus is fully opaque. Its Spotify-only Hyprland rule disables blur and sets active, inactive and fullscreen opacity to 100%; it does not change native blur settings for the rest of the desktop. The previous `nixonomicon.spotify.blur` option is retained solely for old host configurations and has no effect.
 
-The knot watermark behind major headings is displayed at half its former width and height, leaving ample negative space. Engraved panels and cover frames remain intact. Playback buttons retain their native layout and keyboard-focus indication without an added decorative halo or background ring.
+The horizontal serpent watermark is capped at 560 px (360 px on compact windows), fits inside the chapter header, and fades behind the title gradient. It is an original engraving, not a crop of the reference. The serpent’s head faces into the open space on the right, and the plate is intentionally quieter than the foreground text. Engraved panels and cover frames remain intact. Playback buttons retain their native layout and keyboard-focus indication without an added decorative halo or background ring.
 
 ## Standalone Spicetify
 
@@ -33,6 +33,6 @@ On a non-declarative Spicetify installation, install the bundled TTF files into 
 ## Validation
 
 - Run `python3 tests/check_malleus_assets.py` (Pillow required) to verify the embedded artwork, transparent frame interior, exact original font/license blobs and preview paths.
-- The CSS embeds original deterministic PNG knot and frame engravings; regenerate them with `python3 docs/spicetify/generate-seal.py config/spicetify/user.css` (Pillow required).
-- The first theme revisions have been run by the user. The revised solid-window and watermark sizing must be confirmed on the native client. The visual fixture is not a native screenshot. Spotify updates can change CSS selectors; retain native layout/controls and check the theme after dependency upgrades.
+- The CSS embeds original deterministic PNG serpent plate and frame engravings; regenerate them with `python3 docs/spicetify/generate-seal.py config/spicetify/user.css` (Pillow required).
+- The first theme revisions have been run by the user. The revised solid-window and serpent banner must be confirmed on the native client. The visual fixture is not a native screenshot. Spotify updates can change CSS selectors; retain native layout/controls and check the theme after dependency upgrades.
 - Upstream [Spicetify-Nix module](https://gerg-l.github.io/spicetify-nix/usage.html), [Hyprland Lua rules](https://wiki.hypr.land/0.57.0/configuring/core/rules/window-rules/).
