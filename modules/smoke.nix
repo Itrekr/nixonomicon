@@ -79,7 +79,7 @@ let
             printf '\nLast activation error:\n'; cat "$dir/effects-last-error"
           fi
           printf '\nEffective options:\n'
-          for option in decoration:blur:enabled misc:animate_manual_resizes plugin:hyprimate:window:enabled plugin:hyprimate:window:movement:enabled plugin:hyprimate:window:open:effect plugin:hyprimate:window:close:effect plugin:hyprimate:window:move:effect plugin:hyprimate:window:resize:effect; do
+          for option in decoration:blur:enabled decoration:blur:size decoration:blur:passes decoration:blur:new_optimizations misc:animate_manual_resizes plugin:hyprimate:window:enabled plugin:hyprimate:window:movement:enabled plugin:hyprimate:window:open:effect plugin:hyprimate:window:close:effect plugin:hyprimate:window:move:effect plugin:hyprimate:window:resize:effect; do
             printf '%s\n' "$option"; hyprctl getoption "$option" || true
           done
           printf '\nRecent renderer messages (enable trace before reproducing for a larger log):\n'

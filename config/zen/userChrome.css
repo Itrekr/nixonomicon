@@ -1,10 +1,10 @@
 /* Argent Carbon — original chrome theme. Native Zen layout and animation remain intact. */
 :root {
-  --argent-bg: #141517;
-  --argent-surface: #202225;
-  --argent-hover: #2b2d30;
-  --argent-fg: #e3e5e7;
-  --argent-accent: #ff7417;
+  --argent-bg: @argent-background@;
+  --argent-surface: @argent-surface@;
+  --argent-hover: @argent-hover@;
+  --argent-fg: @argent-foreground@;
+  --argent-accent: @argent-accent@;
   --zen-primary-color: var(--argent-accent) !important;
   --zen-main-browser-background: var(--argent-bg) !important;
   --zen-main-browser-background-toolbar: var(--argent-bg) !important;
@@ -20,12 +20,12 @@
   --panel-color: var(--argent-fg) !important;
   --arrowpanel-background: var(--argent-surface) !important;
   --arrowpanel-color: var(--argent-fg) !important;
-  --arrowpanel-border-color: #3c3e42 !important;
+  --arrowpanel-border-color: @argent-panelBorder@ !important;
   --tab-selected-bgcolor: var(--argent-surface) !important;
   --tab-selected-textcolor: var(--argent-fg) !important;
   --tab-selected-shadow: none !important;
   --toolbarbutton-hover-background: var(--argent-hover) !important;
-  --toolbarbutton-active-background: #35302c !important;
+  --toolbarbutton-active-background: @argent-active@ !important;
   --focus-outline-color: var(--argent-accent) !important;
 }
 #zen-main-app-wrapper { background: var(--argent-bg) !important; }
@@ -33,7 +33,7 @@
 #urlbar[focused] #urlbar-background { border-color: var(--argent-accent) !important; }
 .tabbrowser-tab .tab-background { border-radius: 9px !important; }
 .tabbrowser-tab[selected] .tab-background {
-  background: #292b2e !important;
+  background: @argent-selected@ !important;
   box-shadow: inset 2px 0 var(--argent-accent) !important;
 }
 .tabbrowser-tab:not([selected]):hover .tab-background { background-color: var(--argent-hover) !important; }

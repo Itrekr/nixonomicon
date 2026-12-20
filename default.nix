@@ -1,6 +1,11 @@
 { config, lib, pkgs, ... }:
 let
   cfg = config.nixonomicon;
+  malleusFonts = pkgs.runCommand "nixonomicon-malleus-fonts" {} ''
+    install -d "$out/share/fonts/truetype" "$out/share/licenses/malleus-fonts"
+    install -m 444 ${./config/spicetify/fonts}/*.ttf "$out/share/fonts/truetype/"
+    install -m 444 ${./config/spicetify/fonts}/*-OFL.txt "$out/share/licenses/malleus-fonts/"
+  '';
   display = pkgs.writeShellScriptBin "nixonomicon-display" ''
     export PATH=${config.programs.hyprland.package}/bin:$PATH
     exec ${pkgs.bash}/bin/bash ${./scripts/display.sh} "$@"
@@ -18,6 +23,19 @@ in {
     display.scale = lib.mkOption { type = lib.types.either lib.types.str lib.types.number; default = "auto"; };
     display.frameworkPanel = lib.mkOption { type = lib.types.bool; default = false; };
     vmGuest = lib.mkOption { type = lib.types.bool; default = false; };
+    spotify = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Install the declarative Malleus-themed Spotify client (unfree).";
+      };
+      # Retain this legacy option so existing host configurations still evaluate.
+      blur = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = "Deprecated compatibility setting; Malleus is always opaque and does not change compositor blur.";
+      };
+    };
     managedInstall = lib.mkOption { type = lib.types.bool; default = false; description = "The public installer manages /etc/nixonomicon."; };
   };
   config = lib.mkIf cfg.enable {
@@ -54,7 +72,7 @@ in {
       };
     };
     systemd.services.greetd = lib.mkIf cfg.loginManager { after = [ "home-manager-${cfg.user}.service" ]; };
-    fonts.packages = with pkgs; [ dejavu_fonts noto-fonts nerd-fonts.jetbrains-mono ];
+    fonts.packages = with pkgs; [ dejavu_fonts noto-fonts nerd-fonts.jetbrains-mono ] ++ lib.optional cfg.spotify.enable malleusFonts;
     environment.systemPackages = with pkgs; [ git curl jq mesa-demos display ] ++ lib.optional cfg.managedInstall switch;
     home-manager.useGlobalPkgs = true;
     home-manager.useUserPackages = true;
