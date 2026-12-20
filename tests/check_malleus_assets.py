@@ -50,9 +50,9 @@ for name,expected in fonts.items():
     blob=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
     assert blob==expected, name
 assert Image.open(docs/"watermark-preview.png").size==(1440,480)
-head=Image.open(docs/"viper-head.png").convert("RGBA")
-assert head.size==(624,474)
-assert head.getchannel("A").getextrema()[0]==0 and head.getchannel("A").getextrema()[1]>=240
+source=Image.open(docs/"serpent-engraving-source.png")
+assert source.size==(2172,604) and source.mode=="LA"
+assert "viper-head.png" not in (docs/"generate-seal.py").read_text()
 preview=(docs/"preview.html").read_text()
 for url in re.findall(r'(?:url\("|href="|src=")(\.\./[^"]+)"',preview):
     assert (docs/url).resolve().is_file(), url
@@ -66,7 +66,10 @@ assert 'opaque = true' in home and 'no_blur = true' in home
 assert 'nixonomicon-malleus-glass' not in home
 assert 'makeLua "compat" compat "224" "false"' in smoke
 assert 'injectThemeJs = false' in spice
-assert 'background-size: cover, 100% 100%, auto, cover;' in css
+assert "var(--nx-serpent) center / 100% 100% no-repeat var(--nx-slate) !important" in css
+for selector in (".main-actionBarBackground-background", ".main-topBar-background", ".playlist-playlist-playlistContent"):
+    assert "background: var(--nx-ink) !important" in css.split(selector,1)[1].split("}",1)[0]
+assert "--bgColor: transparent !important" in css and "background: transparent !important" in css
 assert 'min(70%, 560px)' not in css and 'min(76%, 360px)' not in css
 assert 'var(--nx-serpent)' in css and '--nx-seal' not in css
 assert 'color-mix(in srgb, var(--nx-ink) 24%, transparent)' in css

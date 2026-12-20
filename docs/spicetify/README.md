@@ -1,6 +1,6 @@
 # Malleus — the sound reliquary
 
-An original Nixonomicon theme inspired by blackened silver engraving, alchemical copperplate illustrations, letterpress and monochrome bitmap ornament. It uses the actual Argent Carbon palette shared with Zen; artwork combines original procedural geometry with a generated natural-history illustration, not a copy of the visual references. The winding serpent with a naturalistic viper head, rounded engraved scales, elemental and planetary glyphs, celestial trajectories and manuscript border forms a single astrological plate. The head is an original generated natural-history engraving, blended into the procedural coils using the bundled [head source](viper-head.png). The transparent plate is rendered directly at 2880 × 912 pixels (three times the original width and height), using a compact indexed silver-ink palette.
+Malleus uses the Argent Carbon palette shared with Zen. The complete serpent, lunar phases and celestial chart come from [one continuous illustration](serpent-engraving-source.png). The compiler resamples the 2172 × 604 source to 2880 × 912 and maps it to translucent silver ink. The source determines the level of detail.
 
 ![Actual bundled typefaces against the faded alchemical serpent banner; contrast swatch, not a Spotify screenshot](watermark-preview.png)
 
@@ -24,7 +24,9 @@ Set `nixonomicon.spotify.enable = false;` in your host configuration to opt out.
 
 Malleus is fully opaque. Its Spotify-only Hyprland rule disables blur and sets active, inactive and fullscreen opacity to 100%; it does not change native blur settings for the rest of the desktop. The previous `nixonomicon.spotify.blur` option is retained solely for old host configurations and has no effect.
 
-The horizontal serpent engraving spans the full width and height of the chapter header, including compact windows. It fits both axes so the entire snake and its tablets stay visible; its proportions adapt to the banner. A low-opacity silver engraving and a top-to-bottom ink wash keep the plate quieter than the white foreground text without hiding the left half. It is an original engraving, not a crop of the reference. Engraved panels and cover frames remain intact. Playback buttons retain their native layout and keyboard-focus indication without an added decorative halo or background ring.
+The header uses an opaque Argent base. CSS clears artwork-derived colours from the header overlays, playlist content, action bar and scrolling top bar. The cover itself keeps its colours.
+
+The horizontal serpent engraving spans the full width and height of the chapter header, including compact windows. It fits both axes so the entire snake and the lunar chart stay visible; its proportions adapt to the banner. A low-opacity silver engraving and a top-to-bottom ink wash keep the plate quieter than the white foreground text without hiding the left half. It is an original engraving, not a crop of the reference. Engraved panels and cover frames remain intact. Playback buttons retain their native layout and keyboard-focus indication without an added decorative halo or background ring.
 
 ## Standalone Spicetify
 
